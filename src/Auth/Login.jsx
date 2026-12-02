@@ -34,16 +34,18 @@ const Login = () => {
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    if (!email) return alert("Email is required");
-    if (!password) return alert("Password is required");
+    // the email exactly as admin gave it, without spaces copied around it
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) return toast.error("Email is required");
+    if (!password) return toast.error("Password is required");
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) return alert("Please enter a valid email");
+    if (!emailRegex.test(cleanEmail)) return toast.error("Please enter a valid email");
 
+    setLoading(true);
     try {
       const response = await api.post("/api/user/auth/login", {
-        email,
+        email: cleanEmail,
         password,
       });
 
@@ -56,19 +58,19 @@ const Login = () => {
       navigate("/user/home");
     } catch (error) {
       console.error("Login error:", error);
+      setLoading(false);
 
-      const message =
-        error.response?.data?.error?.message || "Something went wrong";
-      if (message == "Invalid Credentials") {
-        toast.error(message);
-        setLoading(false);
-      } else {
+      const message = error.response?.data?.error?.message || error.response?.data?.message;
+      if (message === "Invalid Credentials") {
+        toast.error("Wrong email or password");
+      } else if (/verify your email/i.test(message || "")) {
+        // only an unverified account goes to "resend the verification email"
         toast.error(message);
         setTimeout(() => {
-          navigate("/resendverificationemail", {
-            state: { email },
-          });
+          navigate("/resendverificationemail", { state: { email: cleanEmail } });
         }, 2000);
+      } else {
+        toast.error(message || (error.response ? "Something went wrong — try again" : "Can't reach the server — check your connection and try again"));
       }
     }
   };
