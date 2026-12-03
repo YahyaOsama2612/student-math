@@ -42,6 +42,27 @@ const mistakesOf = (quiz) => quiz.mistakesCount ?? (quiz.mistakes || []).length 
 
 const NO_LESSON = "__no_lesson__";
 
+/* Extra homework (a PDF the teacher grades 0–100), shown after a lesson's quizzes: Quiz 1–2 are the lesson's quizzes,
+   Quiz 3–4 its extra homework. Passed at 50, like a quiz's default pass mark. */
+const HW_PASS = 50;
+const hwState = (h) =>
+  h.score != null ? (Number(h.score) >= HW_PASS ? "pass" : "fail") : h.missed ? "missed" : h.status === "assigned" ? "todo" : "submitted";
+const HW_STATUS = { pass: "Passed", fail: "Below 50%", missed: "Missed — past the due date", todo: "To do", submitted: "Sent — waiting for the grade" };
+
+const HwChip = ({ hw, onClick }) => {
+  const st = hwState(hw);
+  const label = st === "pass" || st === "fail" ? `${hw.score}%` : st === "missed" ? "Missed" : st === "submitted" ? "Sent" : "To do";
+  const cls = st === "pass" ? "pass" : st === "fail" ? "fail" : st === "missed" ? "todo text-red-400 bg-red-50/40" : st === "submitted" ? "todo text-blue-700 bg-blue-50" : "todo";
+  return (
+    <>
+      <button type="button" onClick={onClick} className={`q-chip ${cls}`} title={`Extra homework: ${hw.title} — click for details`}>
+        {label}
+      </button>
+      <span className="q-when">{st === "todo" || st === "missed" ? (hw.dueDate ? `due ${fmtShort(hw.dueDate)}` : "H.W") : `H.W${hw.submittedAt ? ` · ${fmtShort(hw.submittedAt)}` : ""}`}</span>
+    </>
+  );
+};
+
 /* ------------------------------------------------------------------ */
 /* Quiz cell (design: .q-chip pass / fail / todo + .q-when)            */
 /* ------------------------------------------------------------------ */
@@ -81,9 +102,12 @@ const QuizReports = () => {
     return `/api/user/reports/quizzes${query ? `?${query}` : ""}`;
   }, [courseId]);
   const { data: response, loading, error, refetch } = useGet(requestUrl);
+  // extra homework assigned to me — the ones on a lesson show after that lesson's quizzes
+  const { data: hwResponse, loading: hwLoading, refetch: refetchHw } = useGet("/api/user/extra-homework");
 
   const [search, setSearch] = useState("");
   const [openQuiz, setOpenQuiz] = useState(null);
+  const [openHw, setOpenHw] = useState(null);
   const [pdfModal, setPdfModal] = useState(null); // { url, title }
   const [videoModal, setVideoModal] = useState(null); // { url, title }
 
@@ -94,6 +118,16 @@ const QuizReports = () => {
   const mistakesUnlocked = response?.data?.mistakesUnlocked !== false;
   const courseName = courses.find((c) => c.id === courseId)?.name;
 
+  const homework = useMemo(() => {
+    const payload = hwResponse?.data?.data || hwResponse?.data || {};
+    const list = Array.isArray(payload.homework) ? payload.homework : [];
+    const now = Date.now();
+    return list.map((h) => {
+      const due = validDate(h.dueDate) ? new Date(h.dueDate).getTime() : null;
+      return { ...h, missed: h.status === "assigned" && due != null && due < now };
+    });
+  }, [hwResponse]);
+
   /* ---------- Filtered quizzes ---------- */
 
   const filtered = useMemo(() => {
@@ -101,16 +135,28 @@ const QuizReports = () => {
     return quizzes.filter((quiz) => !q || quiz.quizName?.toLowerCase().includes(q) || quiz.lesson?.name?.toLowerCase().includes(q));
   }, [quizzes, search]);
 
-  /* ---------- Rows: one per lesson, its quizzes as columns ---------- */
+  // extra homework on a lesson, for the subject chip and the search
+  const filteredHw = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return homework.filter((h) => h.lessonId && (!courseId || h.courseId === courseId)
+      && (!q || h.title?.toLowerCase().includes(q) || h.lessonName?.toLowerCase().includes(q)));
+  }, [homework, courseId, search]);
+
+  /* ---------- Rows: one per lesson, its quizzes then its extra homework as columns ---------- */
 
   const rows = useMemo(() => {
     const map = new Map();
     filtered.forEach((quiz) => {
       const key = quiz.lesson?.id || NO_LESSON;
-      if (!map.has(key)) map.set(key, { key, lesson: quiz.lesson, attended: false, quizzes: [] });
+      if (!map.has(key)) map.set(key, { key, lesson: quiz.lesson, attended: false, quizzes: [], hw: [] });
       const row = map.get(key);
       row.attended = row.attended || Boolean(quiz.attendedLesson);
       row.quizzes.push(quiz);
+    });
+    filteredHw.forEach((h) => {
+      // a lesson with homework but no quiz still gets its row (attendance unknown there)
+      if (!map.has(h.lessonId)) map.set(h.lessonId, { key: h.lessonId, lesson: { id: h.lessonId, name: h.lessonName || "Lesson" }, attended: null, quizzes: [], hw: [] });
+      map.get(h.lessonId).hw.push(h);
     });
 
     return [...map.values()]
@@ -121,6 +167,11 @@ const QuizReports = () => {
             (validDate(a.date) ? new Date(a.date) : Infinity) - (validDate(b.date) ? new Date(b.date) : Infinity) ||
             String(a.quizName).localeCompare(String(b.quizName), undefined, { numeric: true }),
         ),
+        hw: row.hw.sort(
+          (a, b) =>
+            (validDate(a.dueDate) ? new Date(a.dueDate) : Infinity) - (validDate(b.dueDate) ? new Date(b.dueDate) : Infinity) ||
+            String(a.title).localeCompare(String(b.title), undefined, { numeric: true }),
+        ),
       }))
       .sort((a, b) =>
         a.key === NO_LESSON
@@ -129,11 +180,15 @@ const QuizReports = () => {
             ? -1
             : String(a.lesson?.name).localeCompare(String(b.lesson?.name), undefined, { numeric: true }),
       );
-  }, [filtered]);
+  }, [filtered, filteredHw]);
 
   const lessonRows = rows.filter((r) => r.key !== NO_LESSON);
   const otherRow = rows.find((r) => r.key === NO_LESSON);
-  const quizColumns = Math.max(1, ...rows.map((row) => row.quizzes.length));
+  // always Quiz 1–2 for the lesson's quizzes and Quiz 3–4 for its extra homework (more if a lesson has more),
+  // so every lesson shows all four, done or not
+  const quizSlots = Math.max(2, ...rows.map((row) => row.quizzes.length));
+  const hwSlots = Math.max(2, ...rows.map((row) => row.hw.length));
+  const quizColumns = quizSlots + hwSlots;
 
   /* ---------- KPIs (always on all quizzes, like the design) ---------- */
 
@@ -198,6 +253,11 @@ const QuizReports = () => {
       validDate(quiz.date) ? new Date(quiz.date).toISOString() : "",
       mistakesOf(quiz),
     ]);
+    filteredHw.forEach((h) => lines.push([
+      h.lessonName || "", "", `Extra H.W: ${h.title || ""}`, HW_STATUS[hwState(h)], h.score ?? "", h.score != null ? 100 : "",
+      h.score ?? "", HW_PASS, h.score != null ? (Number(h.score) >= HW_PASS ? "Passed" : "Below pass") : "",
+      validDate(h.submittedAt) ? new Date(h.submittedAt).toISOString() : "", "",
+    ]));
     downloadCsv(`quiz-reports-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...lines]);
   };
 
@@ -226,7 +286,7 @@ const QuizReports = () => {
           )}
         </td>
         <td className="text-center">
-          {other ? (
+          {other || row.attended === null ? (
             <span className="att">—</span>
           ) : row.attended ? (
             <span className="att yes">✓<span className="hidden sm:inline"> Attended</span></span>
@@ -235,10 +295,14 @@ const QuizReports = () => {
           )}
         </td>
         {Array.from({ length: quizColumns }, (_, i) => {
-          const quiz = row.quizzes[i];
+          const isHw = i >= quizSlots;
+          const quiz = !isHw ? row.quizzes[i] : null;
+          const hw = isHw ? row.hw[i - quizSlots] : null;
           return (
-            <td key={i} className="text-center">
-              {quiz ? <QuizChip quiz={quiz} onClick={() => setOpenQuiz(quiz)} /> : <span className="text-slate-300">—</span>}
+            <td key={i} className={`text-center ${i === quizSlots ? "border-l border-slate-100" : ""}`}>
+              {quiz ? <QuizChip quiz={quiz} onClick={() => setOpenQuiz(quiz)} />
+                : hw ? <HwChip hw={hw} onClick={() => setOpenHw(hw)} />
+                : <span className="text-slate-300" title={isHw ? "No extra homework on this lesson" : "No quiz here"}>—</span>}
             </td>
           );
         })}
@@ -316,9 +380,10 @@ const QuizReports = () => {
                         <span className="hidden sm:inline">Attended</span>
                       </th>
                       {Array.from({ length: quizColumns }, (_, i) => (
-                        <th key={i} className="text-center">
+                        <th key={i} className={`text-center ${i === quizSlots ? "border-l border-slate-200" : ""}`} title={i < quizSlots ? "The lesson's quiz" : "Extra homework on this lesson"}>
                           <span className="sm:hidden">Q{i + 1}</span>
                           <span className="hidden sm:inline">Quiz {i + 1}</span>
+                          {i >= quizSlots && <span className="block text-[9px] font-bold text-slate-400 normal-case tracking-normal">Extra H.W</span>}
                         </th>
                       ))}
                       <th className="text-center">
@@ -346,13 +411,13 @@ const QuizReports = () => {
                 </table>
               </div>
             </section>
-            <Legend>Green = passed · red = below the pass mark · dashed = still to do · click a quiz for its date, score and mistakes.</Legend>
+            <Legend>Green = passed · red = below the pass mark · dashed = still to do · click a quiz for its date, score and mistakes. After a lesson&apos;s quizzes come its extra homework (H.W): Quiz 3 and Quiz 4.</Legend>
           </>
         ) : (
           <section className="rp-card text-center py-10">
             <p className="text-lg font-extrabold text-gray-900 mb-1">No quizzes</p>
             <p className="text-sm text-slate-500">
-              {quizzes.length ? "No quizzes match this subject or search." : "You don't have any quiz reports yet."}
+              {quizzes.length || homework.length ? "No quizzes match this subject or search." : "You don't have any quiz reports yet."}
             </p>
           </section>
         )}
@@ -364,10 +429,10 @@ const QuizReports = () => {
       <ReportsTabsHeader activeTab="quizzes" />
       <PageHead title="Subjects" text="Attendance and every quiz — when it was taken, the score and the mistakes.">
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="pl-btn" onClick={refetch} disabled={loading}>
+          <button type="button" className="pl-btn" onClick={() => { refetch(); refetchHw(); }} disabled={loading || hwLoading}>
             Refresh
           </button>
-          <button type="button" className="pl-btn primary disabled:opacity-50" onClick={exportCSV} disabled={!filtered.length}>
+          <button type="button" className="pl-btn primary disabled:opacity-50" onClick={exportCSV} disabled={!filtered.length && !filteredHw.length}>
             Export CSV
           </button>
         </div>
@@ -383,6 +448,16 @@ const QuizReports = () => {
           onOpenLesson={openLesson}
           onOpenPdf={(url, title) => setPdfModal({ url, title })}
           onOpenVideo={(url, title) => setVideoModal({ url, title })}
+        />
+      )}
+
+      {openHw && (
+        <HwModal
+          hw={openHw}
+          onClose={() => setOpenHw(null)}
+          onOpenLesson={openLesson}
+          onOpenPdf={(url, title) => setPdfModal({ url, title })}
+          onGoToHomework={() => navigate("/user/remaining?tab=extra")}
         />
       )}
 
@@ -488,6 +563,54 @@ const QuizModal = ({ quiz, mistakesUnlocked, onClose, onOpenLesson, onOpenPdf, o
         <p className="text-xs text-slate-500 mt-3">
           Recommended: review <b>{quiz.lesson.name}</b>, then try the quiz again.
         </p>
+      )}
+    </Modal>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/* Extra homework detail                                               */
+/* ------------------------------------------------------------------ */
+
+const HwModal = ({ hw, onClose, onOpenLesson, onOpenPdf, onGoToHomework }) => {
+  const st = hwState(hw);
+  return (
+    <Modal
+      title={
+        <>
+          {hw.title || "Extra homework"}
+          {hw.lessonName && <span className="font-semibold text-slate-400"> · {hw.lessonName}</span>}
+        </>
+      }
+      onClose={onClose}
+      actions={
+        <>
+          <button type="button" className="pl-btn" onClick={onClose}>Close</button>
+          {hw.pdfUrl && <button type="button" className="pl-btn" onClick={() => onOpenPdf(hw.pdfUrl, hw.title)}>Homework PDF</button>}
+          {hw.submittedPdf && <button type="button" className="pl-btn" onClick={() => onOpenPdf(hw.submittedPdf, `${hw.title} — my answers`)}>My answers</button>}
+          {hw.status === "assigned" && <button type="button" className="pl-btn primary" onClick={onGoToHomework}>Send my answers</button>}
+          {hw.lessonId && <button type="button" className="pl-btn" onClick={() => onOpenLesson(hw.lessonId)}><Icon name="book" size={15} /> Study the lesson</button>}
+        </>
+      }
+    >
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
+        <Kpi label="Result" value={hw.score != null ? `${hw.score}%` : "—"} sub={HW_STATUS[st]} tone={st === "pass" ? "green" : st === "fail" || st === "missed" ? "red" : ""} />
+        <Kpi label="Due" value={validDate(hw.dueDate) ? fmtShort(hw.dueDate) : "—"} sub={hw.dueDate ? "" : "No due date"} />
+        <Kpi label="Sent on" value={validDate(hw.submittedAt) ? fmtShort(hw.submittedAt) : "—"} sub={hw.submittedAt ? "" : "Not sent yet"} />
+      </div>
+      {hw.description && <p className="text-sm text-slate-600 mb-2">{hw.description}</p>}
+      {hw.link && (
+        <p className="text-sm mb-2">
+          <a href={hw.link} target="_blank" rel="noreferrer" className="font-semibold text-one hover:underline">Open the homework link ↗</a>
+        </p>
+      )}
+      {hw.feedback ? (
+        <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 text-sm">
+          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Teacher&apos;s feedback</p>
+          <p className="text-slate-700">{hw.feedback}</p>
+        </div>
+      ) : (
+        <p className="text-xs text-slate-500">{st === "submitted" ? "Your teacher hasn't graded it yet." : st === "missed" ? "The due date has passed — you can still send it from Homework." : st === "todo" ? "Not sent yet." : ""}</p>
       )}
     </Modal>
   );

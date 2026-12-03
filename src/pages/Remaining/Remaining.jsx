@@ -95,7 +95,8 @@ export default function Remaining() {
   const [params, setParams] = useSearchParams();
   const lessonId = params.get("lessonId"); // from a lesson page: open its course and highlight it
   const [filter, setFilter] = useState("todo"); // todo | done | all
-  const [tab, setTab] = useState(null); // course id | "extra"
+  // course id | "extra" (Reports → an extra homework → "Send my answers" opens the extra tab)
+  const [tab, setTab] = useState(() => (params.get("tab") === "extra" ? "extra" : null));
   const [q, setQ] = useState("");
   const [submitting, setSubmitting] = useState(null);
   const [starting, setStarting] = useState(null);
