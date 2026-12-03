@@ -4,6 +4,8 @@ import { Toaster, toast } from "react-hot-toast";
 import api from "../api/api";
 import { StudentDataProvider, useStudentData } from "../context/StudentData";
 import RequiredRating from "../components/RequiredRating";
+import { CoachToasts, useCoach } from "../components/Coach";
+import { COACH_KIND } from "../lib/coach";
 import { CurrencyProvider, useCurrency } from "../context/CurrencyContext";
 import { egp, money } from "../lib/currency";
 import { initials, relDay, fmtTime, timeAgo } from "../lib/portal";
@@ -61,6 +63,10 @@ function readCollapsed() {
 
 function NotificationBell() {
   const { notifications, unread, markNotificationsRead } = useStudentData();
+  const { visible: coachAll, dismiss } = useCoach();
+  const navigate = useNavigate();
+  const reminders = coachAll.filter((n) => n.level !== "win");
+  const badge = unread + reminders.length;
   const [open, setOpen] = useState(false);
   const wrap = useRef(null);
   useEffect(() => {
@@ -77,7 +83,7 @@ function NotificationBell() {
     <div ref={wrap} className="relative">
       <button onClick={() => setOpen((o) => !o)} title="Notifications" aria-label="Notifications" aria-expanded={open} className={`nt-bell ${open ? "open" : ""}`}>
         <Icon name="bell" size={21} />
-        {unread > 0 && <span className="nt-badge">{unread > 9 ? "9+" : unread}</span>}
+        {badge > 0 && <span className="nt-badge">{badge > 9 ? "9+" : badge}</span>}
       </button>
       {open && (
         <div className="nt-panel">
@@ -86,6 +92,25 @@ function NotificationBell() {
             {unread > 0 && <button className="nt-link" onClick={() => markNotificationsRead()}>Mark all as read</button>}
           </div>
           <div className="nt-list">
+            {reminders.length > 0 && (
+              <>
+                <p className="px-4 pt-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Reminders · {reminders.length}</p>
+                {reminders.map((n) => (
+                  <div key={n.key} className="nt-item unread">
+                    <span className="nt-icon" style={{ background: COACH_KIND[n.kind]?.bg, color: COACH_KIND[n.kind]?.tone }}><Icon name={COACH_KIND[n.kind]?.icon || "bell"} size={16} /></span>
+                    <span className="nt-body">
+                      <span className="nt-text" style={{ color: "#0f172a", fontWeight: 700 }}>{n.title}</span>
+                      <span className="nt-text" style={{ color: "#334155", WebkitLineClamp: 3 }}>{n.text}</span>
+                      <span className="flex gap-3 mt-1">
+                        {n.action && <button type="button" className="nt-link" onClick={() => { setOpen(false); navigate(n.action.to); }}>{n.action.label}</button>}
+                        <button type="button" className="nt-link" style={{ color: "#64748b" }} onClick={() => dismiss(n)}>Got it</button>
+                      </span>
+                    </span>
+                  </div>
+                ))}
+                {notifications.length > 0 && <p className="px-4 pt-3 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Notifications</p>}
+              </>
+            )}
             {notifications.length ? notifications.map((n) => (
               <button key={n.id} onClick={() => openItem(n)} className={`nt-item ${n.isRead ? "" : "unread"}`}>
                 <span className="nt-icon brand"><Icon name={n.materialLink || n.materialFile ? "link" : "bell"} size={16} /></span>
@@ -95,7 +120,7 @@ function NotificationBell() {
                 </span>
                 {!n.isRead && <span className="nt-dot"></span>}
               </button>
-            )) : <p className="nt-empty">You are all caught up.</p>}
+            )) : !reminders.length && <p className="nt-empty">You are all caught up.</p>}
           </div>
         </div>
       )}
@@ -353,6 +378,7 @@ function Shell() {
         <div className="fixed bottom-20 lg:bottom-5 right-5 z-[99] toast-msg" role="status" aria-live="polite">{portalToast}</div>
       )}
       <RequiredRating />
+      <CoachToasts />
       <Toaster position="top-center" reverseOrder={false} />
     </div>
   );

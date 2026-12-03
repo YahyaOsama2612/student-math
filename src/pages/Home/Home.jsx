@@ -4,6 +4,7 @@ import { relDay, fmtTime, typeOf } from "@/lib/portal";
 import Icon from "@/components/portal/Icon";
 import { LiveStrip } from "@/components/portal/ui";
 import { money } from "@/lib/currency";
+import { CoachCard } from "@/components/Coach";
 
 function Hero() {
   const { profile, upcoming, nextSession, homework, plansWaiting } = useStudentData();
@@ -77,6 +78,7 @@ export default function Home() {
   return (
     <div className="p-4 md:p-6 lg:p-8 max-w-[1600px] mx-auto">
       <Hero />
+      <CoachCard />
       <div className="flex items-end justify-between gap-3 mb-3 mt-1">
         <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider">Quick access</h3>
       </div>

@@ -20,6 +20,7 @@ export function StudentDataProvider({ children }) {
   const [homework, setHomework] = useState({ quizzes: 0, extra: 0 });
   const [plansWaiting, setPlansWaiting] = useState(0);
   const [notifications, setNotifications] = useState([]);
+  const [coach, setCoach] = useState(null); // reminders & encouragement (GET /api/user/coach); null = not loaded yet
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
 
@@ -37,6 +38,7 @@ export function StudentDataProvider({ children }) {
   const loadCancelRequests = useCallback(() => api.get("/api/user/sessions/cancel-requests").then((r) => setCancelRequests(body(r)?.requests || [])).catch(() => {}), []);
   const loadRatings = useCallback(() => api.get("/api/user/session-ratings").then((r) => setRatings(body(r)?.data?.evaluations || [])).catch(() => {}), []);
   const loadNotifications = useCallback(() => api.get("/api/user/notifications").then((r) => setNotifications(body(r)?.notifications || [])).catch(() => {}), []);
+  const loadCoach = useCallback(() => api.get("/api/user/coach").then((r) => setCoach(body(r)?.nudges || [])).catch(() => setCoach((c) => c || [])), []);
   const loadCounts = useCallback(() => Promise.all([
     api.get("/api/user/quizzes/remaining-homework").then((r) => setHomework((h) => ({ ...h, quizzes: body(r)?.summary?.remaining ?? 0 }))).catch(() => {}),
     api.get("/api/user/extra-homework").then((r) => {
@@ -50,14 +52,14 @@ export function StudentDataProvider({ children }) {
   ]), []);
 
   const refresh = useCallback(() => Promise.all([
-    loadProfile(), loadSessions(), loadCancelRequests(), loadRatings(), loadNotifications(), loadCounts(),
-  ]), [loadProfile, loadSessions, loadCancelRequests, loadRatings, loadNotifications, loadCounts]);
+    loadProfile(), loadSessions(), loadCancelRequests(), loadRatings(), loadNotifications(), loadCounts(), loadCoach(),
+  ]), [loadProfile, loadSessions, loadCancelRequests, loadRatings, loadNotifications, loadCounts, loadCoach]);
 
   useEffect(() => {
     refresh();
-    const poll = setInterval(() => loadNotifications(), 2 * 60 * 1000);
+    const poll = setInterval(() => { loadNotifications(); loadCoach(); }, 2 * 60 * 1000);
     return () => clearInterval(poll);
-  }, [refresh, loadNotifications]);
+  }, [refresh, loadNotifications, loadCoach]);
 
   const cancelRequestFor = useCallback(
     (sessionId) => cancelRequests.find((c) => c.sessionId === sessionId),
@@ -79,6 +81,7 @@ export function StudentDataProvider({ children }) {
     const visibleUpcoming = (upcoming || []).filter((s) => cancelRequestFor(s.id)?.status !== "accepted");
     return {
       profile, upcoming: visibleUpcoming, history, cancelRequests, ratings, homework, plansWaiting, notifications,
+      coach: coach || [], coachLoaded: coach !== null, reloadCoach: loadCoach,
       loading: upcoming === null || history === null,
       unread: notifications.filter((n) => !n.isRead).length,
       nextSession: visibleUpcoming.find((s) => !s.cancelled) || null,
@@ -86,7 +89,7 @@ export function StudentDataProvider({ children }) {
       refresh, reloadProfile: loadProfile, reloadSessions: loadSessions, reloadRatings: loadRatings, reloadCounts: loadCounts,
       toast, showToast,
     };
-  }, [profile, upcoming, history, cancelRequests, ratings, homework, plansWaiting, notifications, cancelRequestFor, ratingFor,
+  }, [profile, upcoming, history, cancelRequests, ratings, homework, plansWaiting, notifications, coach, loadCoach, cancelRequestFor, ratingFor,
     requestCancel, markNotificationsRead, refresh, loadProfile, loadSessions, loadRatings, loadCounts, toast, showToast]);
 
   return <StudentDataContext.Provider value={value}>{children}</StudentDataContext.Provider>;
