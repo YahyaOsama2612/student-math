@@ -1,3 +1,4 @@
+import { DOC_ACCEPT, isDocFile } from "@/lib/docs";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "@/api/api";
@@ -51,7 +52,7 @@ function SubmitModal({ item, onClose, onDone }) {
 
   const pick = (f) => {
     if (!f) return;
-    if (f.type !== "application/pdf") { setFile(null); setError("Choose a PDF file."); return; }
+    if (!isDocFile(f)) { setFile(null); setError("Choose a PDF or PowerPoint (PPTX) file."); return; }
     if (f.size > MAX_PDF_SIZE_MB * 1024 * 1024) { setFile(null); setError(`The file is larger than ${MAX_PDF_SIZE_MB} MB. Compress it and try again.`); return; }
     setError("");
     setFile(f);
@@ -81,7 +82,7 @@ function SubmitModal({ item, onClose, onDone }) {
     >
       <p className="mb-3">Submit <b>{item.title}</b>? Your teacher will grade it.</p>
       <label className="text-xs font-bold">Your answers (PDF, up to {MAX_PDF_SIZE_MB} MB)</label>
-      <input type="file" accept="application/pdf,.pdf" className="input mt-1" onChange={(e) => pick(e.target.files?.[0])} />
+      <input type="file" accept={DOC_ACCEPT} className="input mt-1" onChange={(e) => pick(e.target.files?.[0])} />
       <label className="text-xs font-bold mt-3 block">Notes for your teacher (optional)</label>
       <textarea rows={2} className="input mt-1" value={notes} onChange={(e) => setNotes(e.target.value)}></textarea>
       {error && <p className="text-sm font-semibold text-red-600 mt-2">{error}</p>}

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import { RefreshCcw } from "lucide-react";
+import { isSlidesUrl } from "@/lib/docs";
 
 // pdf.js worker (Vite)
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -33,7 +34,74 @@ export const SecureEmbed = ({ src, title }) => (
  * Renders the PDF pages onto <canvas> with pdf.js.
  * No browser PDF toolbar => no download / print / open-in-new-tab buttons.
  */
-const SecurePdfViewer = ({ url, title }) => {
+/**
+ * A PowerPoint (.pptx): the slides are drawn inside the page with pptx-preview (as on the teacher site) —
+ * view only, no download button, nothing sent anywhere.
+ */
+const SlidesViewer = ({ url, title }) => {
+    const box = useRef(null);
+    const host = useRef(null);
+    const [width, setWidth] = useState(0);
+    const [data, setData] = useState(null);
+    const [status, setStatus] = useState("loading"); // loading | ready | error
+    const [tick, setTick] = useState(0);
+
+    useEffect(() => {
+        const el = box.current;
+        if (!el) return undefined;
+        const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)));
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, []);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        setStatus("loading");
+        setData(null);
+        fetch(url, { signal: controller.signal })
+            .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.arrayBuffer(); })
+            .then((buf) => setData(buf))
+            .catch((err) => { if (err.name !== "AbortError") setStatus("error"); });
+        return () => controller.abort();
+    }, [url, tick]);
+
+    useEffect(() => {
+        const el = host.current;
+        if (!el || !data || !width) return undefined;
+        let alive = true;
+        let viewer = null;
+        el.replaceChildren();
+        const w = Math.min(width - 16, 1100);
+        import("pptx-preview")
+            .then(({ init }) => {
+                if (!alive) return null;
+                viewer = init(el, { width: w, height: Math.round((w * 9) / 16), mode: "list" });
+                return viewer.preview(data.slice(0));
+            })
+            .then(() => alive && setStatus("ready"))
+            .catch(() => alive && setStatus("error"));
+        return () => { alive = false; try { viewer?.destroy(); } catch { /* already gone */ } el.replaceChildren(); };
+    }, [data, width]);
+
+    return (
+        <div ref={box} className="w-full select-none" onContextMenu={blockEvent} aria-label={title}>
+            {status === "loading" && <p className="py-16 text-center text-sm text-slate-500">Loading the slides…</p>}
+            {status === "error" ? (
+                <div className="py-16 text-center text-sm text-slate-500">
+                    <p className="mb-3">The slides couldn&apos;t be shown.</p>
+                    <button type="button" className="pl-btn" onClick={() => setTick((t) => t + 1)}><RefreshCcw size={14} /> Try again</button>
+                </div>
+            ) : (
+                <div ref={host} className="pptx-host flex justify-center" />
+            )}
+        </div>
+    );
+};
+
+/** A PDF (pdf.js, below) or a PowerPoint (.pptx, drawn in the page). */
+const SecurePdfViewer = (props) => (isSlidesUrl(props.url) ? <SlidesViewer {...props} /> : <PdfPagesViewer {...props} />);
+
+const PdfPagesViewer = ({ url, title }) => {
     const containerRef = useRef(null);
     const [width, setWidth] = useState(800);
     const [fileData, setFileData] = useState(null);
