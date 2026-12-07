@@ -216,6 +216,19 @@
   .s-menu { position: absolute; right: 0; top: calc(100% + 8px); width: 220px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 20px 40px -12px rgba(16,24,40,.22); padding: 6px; z-index: 60; }
   .s-menu button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; font-size: 13.5px; font-weight: 600; color: #334155; text-align: left; }
   .s-menu button:hover { background: #f8fafc; color: #7d0a0a; }
+  /* currency picker inside the account menu */
+  .s-cur.open { background: #f8fafc; border-radius: 12px; margin: 2px 0; }
+  .s-cur-pill { font-size: 11.5px; font-weight: 800; letter-spacing: .02em; color: #7d0a0a; background: #fdf2f2; border: 1px solid #f6d5d5; border-radius: 999px; padding: 2px 8px; }
+  .s-cur-chev { color: #94a3b8; transition: transform .18s; }
+  .s-cur.open .s-cur-chev { transform: rotate(180deg); }
+  .s-cur-list { max-height: 232px; overflow-y: auto; padding: 0 4px 4px; animation: s-cur-in .16s ease-out; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+  .s-menu .s-cur-opt { gap: 9px; padding: 6px 8px; font-size: 13px; font-weight: 700; color: #1e293b; }
+  .s-menu .s-cur-opt:hover { background: #fff; color: #1e293b; }
+  .s-menu .s-cur-opt.on { background: #fff; box-shadow: 0 0 0 1px #f1d4d4; }
+  .s-cur-badge { width: 26px; height: 26px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0; font-size: 12px; font-weight: 800; color: #475569; }
+  .s-cur-opt.on .s-cur-badge { background: #7d0a0a; border-color: #7d0a0a; color: #fff; }
+  .s-cur-sub { display: block; font-size: 11px; font-weight: 500; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @keyframes s-cur-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
   /* ---------- Home hero ---------- */
   .s-hero { background: linear-gradient(135deg, #5a0707 0%, #7d0a0a 45%, #b91c1c 110%); }
   .s-hero-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 12px; font-size: 13.5px; font-weight: 700; transition: background .15s; }

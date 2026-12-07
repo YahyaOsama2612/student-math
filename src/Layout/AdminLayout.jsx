@@ -387,16 +387,40 @@ function Shell() {
 /** Currency of the prices: automatic (from where the student is) or one admin set up. */
 function CurrencyPicker() {
   const { code, list, pick, choose, detected } = useCurrency();
+  const [open, setOpen] = useState(false);
   if (list.length < 2) return null;
+  const auto = pick ? chooseLabel(list, detected) : code;
+  const opts = [
+    { value: "", badge: <Icon name="globe" size={15} />, title: "Automatic", sub: `Where you are · ${auto}` },
+    ...list.map((c) => ({ value: c.code, badge: c.symbol || c.code.slice(0, 1), title: c.code, sub: c.name })),
+  ];
   return (
-    <label className="flex items-center gap-2 px-3 py-2 text-sm text-slate-600" onClick={(e) => e.stopPropagation()}>
-      <Icon name="store" size={17} />
-      <span className="flex-1">Prices in</span>
-      <select value={pick} onChange={(e) => choose(e.target.value)} className="text-sm font-bold bg-slate-50 border border-slate-200 rounded-lg px-2 py-1" aria-label="Currency for prices">
-        <option value="">Auto · {pick ? chooseLabel(list, detected) : code}</option>
-        {list.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
-      </select>
-    </label>
+    <div className={`s-cur ${open ? "open" : ""}`}>
+      <button type="button" role="menuitem" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Prices in ${code}. Change currency`}>
+        <Icon name="store" size={17} />
+        <span className="flex-1">Prices in</span>
+        <span className="s-cur-pill">{code}</span>
+        <Icon name="chevron" size={15} className="s-cur-chev" />
+      </button>
+      {open && (
+        <div className="s-cur-list" role="listbox" aria-label="Currency for prices">
+          {opts.map((o) => {
+            const on = o.value === pick;
+            return (
+              <button key={o.value || "auto"} type="button" role="option" aria-selected={on} className={`s-cur-opt ${on ? "on" : ""}`}
+                onClick={() => { choose(o.value); setOpen(false); }}>
+                <span className="s-cur-badge">{o.badge}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block leading-tight">{o.title}</span>
+                  <span className="s-cur-sub">{o.sub}</span>
+                </span>
+                {on && <Icon name="check" size={15} className="text-one" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 const chooseLabel = (list, detected) => (detected?.currency && list.some((c) => c.code === detected.currency) ? detected.currency : "USD");
