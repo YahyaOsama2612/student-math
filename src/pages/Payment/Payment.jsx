@@ -135,13 +135,13 @@ const Payment = () => {
 
     // wallet: paid now from the balance, the package is added right away
     if (selectedMethod.id === WALLET_METHOD.id) {
-      if (walletBalance < discountedPackagePrice) return toast.error(`Your wallet has ${egp(walletBalance)} — top it up or pick another method`);
+      if (walletBalance < discountedPackagePrice) return toast.error(`Your wallet has ${money(walletBalance)} — top it up or pick another method`);
       try {
         await postData({
           packageId: selectedPackage.id,
           ...(includeAnswersAddon && { buyAnswersAddon: true }),
           ...(appliedPromo?.code && { promoCode: appliedPromo.code }),
-        }, "/api/user/payment/package-buy/wallet", `Paid ${egp(discountedPackagePrice)} from your wallet — ${selectedPackage.name} is in your account`);
+        }, "/api/user/payment/package-buy/wallet", `Paid ${money(discountedPackagePrice)} from your wallet — ${selectedPackage.name} is in your account`);
         closeCheckout();
         setSelectedPackage(null);
         setSelectedMethod(null);
@@ -384,7 +384,7 @@ const Payment = () => {
   return (
     <Page wide>
       <div className={activeMainTab === "courses" && selectedCourses.length ? "pb-24" : ""}>
-        <PageHead title="Store" text={`Courses, live sessions, exams and question packages. Prices in ${code}${code !== "EGP" ? " — payments are made in EGP" : ""}.`}>
+        <PageHead title="Store" text={`Courses, live sessions, exams and question packages. Prices in ${code}.`}>
           <button className="btn-ghost" onClick={() => navigate("/user/mypurchases")}><Icon name="purchases" size={16} /> My purchases</button>
         </PageHead>
 
@@ -541,12 +541,12 @@ const Payment = () => {
               {posting
                 ? "Processing…"
                 : selectedMethod?.id === WALLET_METHOD.id
-                  ? `Pay from wallet · ${egp(discountedPackagePrice)}`
+                  ? `Pay from wallet · ${money(discountedPackagePrice)}`
                   : selectedMethod?.type === "Automatic"
-                  ? `Pay ${egp(discountedPackagePrice)}`
+                  ? `Pay ${money(discountedPackagePrice)}`
                   : checkoutMode === "upgrade"
-                    ? `Confirm upgrade · ${egp(discountedPackagePrice)}`
-                    : `Place order · ${egp(discountedPackagePrice)}`}
+                    ? `Confirm upgrade · ${money(discountedPackagePrice)}`
+                    : `Place order · ${money(discountedPackagePrice)}`}
             </button>
           </>}
         >
@@ -580,14 +580,14 @@ const Payment = () => {
           )}
           {selectedMethod?.id === WALLET_METHOD.id && (
             <p className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 mb-4">
-              {egp(discountedPackagePrice)} is taken from your wallet now and the package is added to your account right away. You'll have {egp(Math.max(0, walletBalance - discountedPackagePrice))} left.
+              {money(discountedPackagePrice)} is taken from your wallet now and the package is added to your account right away. You'll have {money(Math.max(0, walletBalance - discountedPackagePrice))} left.
             </p>
           )}
 
           {selectedMethod?.type === "Manual" && (
             <div className="bg-slate-50 rounded-xl p-4 mb-4">
               <p className="text-sm text-slate-600 mb-3">
-                Transfer <b>{egp(discountedPackagePrice)}</b> with <b>{selectedMethod.name}</b>, then upload the screenshot below.
+                Transfer <b>{egp(discountedPackagePrice)}</b> with <b>{selectedMethod.name}</b>{code !== "EGP" && " (transfers are sent in Egyptian pounds)"}, then upload the screenshot below.
                 {checkoutMode !== "upgrade" && includeAnswersAddon && <span className="block text-xs text-blue-700 font-semibold mt-1">Includes the answers review add-on (+{money(selectedPackage.answersPrice)})</span>}
               </p>
               <ReceiptUpload value={receiptImg} fileName={receiptName} methodName={selectedMethod.name} onPick={handleFileChange} onRemove={() => { setReceiptImg(""); setReceiptName(""); }} />
@@ -595,7 +595,7 @@ const Payment = () => {
           )}
           {selectedMethod?.type === "Automatic" && (
             <p className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 mb-4">
-              Instant activation — you'll be redirected to a secure payment page to pay <b>{egp(discountedPackagePrice)}</b>.
+              Instant activation — you'll be redirected to a secure payment page to pay <b>{money(discountedPackagePrice)}</b>.
               {checkoutMode !== "upgrade" && includeAnswersAddon && <span className="block mt-1">Includes the answers review add-on (+{money(selectedPackage.answersPrice)}).</span>}
             </p>
           )}
@@ -621,7 +621,6 @@ const Payment = () => {
               <div className="flex justify-between"><span className="text-slate-500">Discount ({appliedPromo.code})</span><span className="font-bold text-green-700">− {money(basePackagePrice - discountedPackagePrice)}</span></div>
             )}
             <div className="flex justify-between items-baseline"><span className="font-extrabold text-gray-900">Total</span><span className="font-extrabold text-xl text-gray-900">{money(discountedPackagePrice)}</span></div>
-            {code !== "EGP" && <p className="text-right text-xs font-bold text-slate-500">You pay {egp(discountedPackagePrice)}</p>}
           </div>
         </Modal>
       )}

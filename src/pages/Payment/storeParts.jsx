@@ -7,7 +7,7 @@ import { Modal } from "@/components/portal/ui";
 
 /** Prices in the student's currency (lib/currency.js); egp() for amounts actually paid. */
 export { money, egp, moneyBoth } from "@/lib/currency";
-import { money, egp as egpText, getCurrent } from "@/lib/currency";
+import { money, getCurrent } from "@/lib/currency";
 
 export const getDefaultPlan = (plans) => {
   if (!plans || plans.length === 0) return null;
@@ -206,7 +206,7 @@ export function WalletOption({ balance, price, selected, onSelect, onTopUp, grou
       <span className="min-w-0 flex-1">
         <span className="block font-extrabold text-sm text-gray-900">My wallet</span>
         <span className="block text-xs text-slate-400">
-          Balance {egpText(balance)}{enough ? " · paid instantly" : ` · not enough for ${egpText(price)}`}
+          Balance {money(balance)}{enough ? " · paid instantly" : ` · not enough for ${money(price)}`}
         </span>
       </span>
       {!enough && onTopUp && (
