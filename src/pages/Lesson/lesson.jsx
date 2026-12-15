@@ -27,7 +27,6 @@ const Lesson = () => {
   const location = useLocation();
   const { start, startingId } = useStartQuiz();
 
-  const [activeTab, setActiveTab] = useState("ideas");
   const [viewing, setViewing] = useState(null);
   const closeViewer = useCallback(() => setViewing(null), []);
 
@@ -94,6 +93,11 @@ const Lesson = () => {
   }
 
   const withMaterial = ideas.filter((i) => i.pdf || ideaVideo(i));
+  // the lesson's own files (for students who have the lesson): the session and its answers, PDF or PowerPoint
+  const files = [
+    responseData?.files?.session && { title: "Session", meta: "The lesson sheet", url: responseData.files.session, icon: "pdf", tone: "brand" },
+    responseData?.files?.answers && { title: "Answers", meta: "The lesson with the teacher's solutions", url: responseData.files.answers, icon: "check", tone: "green" },
+  ].filter(Boolean);
   const stats = [
     ideas.length ? `${ideas.length} ${ideas.length === 1 ? "idea" : "ideas"}` : "",
     withMaterial.length ? `${withMaterial.length} with PDFs / videos` : "",
@@ -104,11 +108,6 @@ const Lesson = () => {
   if (courseInfo?.name) crumbs.push([courseInfo.name, () => navigate(`/user/chapters/${courseInfo.id}`)]);
   if (chapterInfo?.name) crumbs.push([chapterInfo.name, () => navigate(`/user/chapter/${chapterInfo.id}`)]);
   crumbs.push([`Lesson ${lessonInfo.order ?? ""}`.trim(), null]);
-
-  const tabs = [
-    { key: "ideas", label: "Ideas & material", count: ideas.length },
-    { key: "quizzes", label: "Homework & exams", count: quizzesList.length },
-  ];
 
   return (
     <Page>
@@ -178,59 +177,52 @@ const Lesson = () => {
         </Box>
       </div>
 
-      {/* Material tabs */}
+      {/* Material: left the lesson files (session + answers) with the homework and exams under them; right the ideas */}
       {!isLocked && (
-        <>
-          <div className="flex flex-wrap gap-2 mb-4" role="tablist">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                role="tab"
-                aria-selected={activeTab === t.key}
-                className={`tab-btn ${activeTab === t.key ? "active" : ""}`}
-                style={{ border: "1px solid #e2e8f0" }}
-                onClick={() => setActiveTab(t.key)}
-              >
-                {t.label}
-                {t.count > 0 && <span className="ml-1.5 text-[11px] opacity-70">{t.count}</span>}
-              </button>
-            ))}
-          </div>
-
-          {activeTab === "ideas" && (
-            <Box title="Lesson ideas">
-              {ideas.length ? ideas.map((idea) => {
-                const video = ideaVideo(idea);
-                const kinds = [video ? "Video" : "", idea.pdf ? "PDF" : ""].filter(Boolean).join(" + ");
-                // one click opens the idea: its video and its PDF together, or the one it has
-                const open = (idea.pdf || video) ? () => setViewing({ kind: "idea", title: idea.idea, pdf: idea.pdf || null, video }) : undefined;
-                return (
-                  <MatRow
-                    key={idea.id}
-                    lead={<span className="nt-icon amber font-extrabold">{idea.ideaOrder}</span>}
-                    title={idea.idea}
-                    meta={kinds || "No material yet"}
-                    onOpen={open}
-                  >
-                    {open && (
-                      <span className="pl-btn">
-                        {video ? "▶" : <Icon name="pdf" size={15} />} Open
-                      </span>
-                    )}
-                  </MatRow>
-                );
-              }) : <p className="text-sm text-slate-400">No ideas uploaded for this lesson yet.</p>}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <div className="flex flex-col gap-4 min-w-0">
+            <Box title="Lesson files">
+              {files.length ? files.map((f) => (
+                <MatRow key={f.url} icon={f.icon} tone={f.tone} title={f.title} meta={f.meta} onOpen={() => setViewing({ kind: "pdf", title: `${f.title}: ${lessonInfo.name}`, url: f.url })}>
+                  <span className="pl-btn"><Icon name="pdf" size={15} /> Preview</span>
+                </MatRow>
+              )) : <p className="text-sm text-slate-400">No files for this lesson yet.</p>}
             </Box>
-          )}
-
-          {activeTab === "quizzes" && (
             <Box title="Homework & exams">
               {quizzesList.length
                 ? quizzesList.map((quiz) => <QuizRow key={quiz.id} quiz={quiz} startingId={startingId} onStart={start} />)
                 : <p className="text-sm text-slate-400">No quizzes or homework available yet.</p>}
             </Box>
-          )}
-        </>
+          </div>
+          <Box title="Lesson ideas">
+            {ideas.length ? ideas.map((idea) => {
+              const video = ideaVideo(idea);
+              const kinds = [video ? "Video" : "", idea.pdf ? "PDF" : ""].filter(Boolean).join(" + ");
+              // the row opens the idea with its video and its PDF together; the buttons open one of them
+              const open = (idea.pdf || video) ? () => setViewing({ kind: "idea", title: idea.idea, pdf: idea.pdf || null, video }) : undefined;
+              return (
+                <MatRow
+                  key={idea.id}
+                  lead={<span className="nt-icon amber font-extrabold">{idea.ideaOrder}</span>}
+                  title={idea.idea}
+                  meta={kinds || "No material yet"}
+                  onOpen={open}
+                >
+                  {idea.pdf && (
+                    <button className="pl-btn" onClick={(e) => { e.stopPropagation(); setViewing({ kind: "pdf", title: `PDF: ${idea.idea}`, url: idea.pdf }); }}>
+                      <Icon name="pdf" size={15} /> Preview
+                    </button>
+                  )}
+                  {video && (
+                    <button className="pl-btn" onClick={(e) => { e.stopPropagation(); setViewing({ kind: "video", title: `Video: ${idea.idea}`, ...video }); }}>
+                      ▶ Watch
+                    </button>
+                  )}
+                </MatRow>
+              );
+            }) : <p className="text-sm text-slate-400">No ideas uploaded for this lesson yet.</p>}
+          </Box>
+        </div>
       )}
 
       {/* Locked: idea names only */}

@@ -4,17 +4,20 @@ import api from "@/api/api";
 import { useStudentData } from "@/context/StudentData";
 import { fmtDay, fmtTime, typeOf } from "@/lib/portal";
 import Icon from "@/components/portal/Icon";
-import HlsPlayer from "@/components/portal/HlsPlayer";
 import { Page, StarRow, TeacherAvatar, TypeDot } from "@/components/portal/ui";
-import SecurePdfViewer, { SecureEmbed } from "./SecurePdfViewer";
 import SessionRatingModal from "./SessionRatingModal";
+import MaterialViewer from "@/pages/Lesson/parts/MaterialViewer";
+import { ideaVideo } from "@/pages/Lesson/parts/LessonParts";
 import { toStars } from "./History";
 
-const Row = ({ icon, tone, title, meta, children }) => (
-  <div className="flex items-center gap-3 p-3 rounded-xl border border-slate-100 bg-white">
+const Row = ({ icon, tone, title, meta, children, onOpen }) => (
+  <div
+    className={`flex flex-wrap items-center gap-3 p-3 rounded-xl border border-slate-100 bg-white${onOpen ? " cursor-pointer hover:border-slate-300 hover:bg-slate-50 transition-colors" : ""}`}
+    {...(onOpen ? { role: "button", tabIndex: 0, onClick: onOpen, onKeyDown: (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen()) } : {})}
+  >
     <span className={`nt-icon ${tone}`}><Icon name={icon} size={16} /></span>
-    <div className="flex-1 min-w-0"><p className="text-sm font-bold text-slate-900 truncate">{title}</p><p className="text-xs text-slate-400">{meta}</p></div>
-    {children}
+    <div className="flex-[1_1_8rem] min-w-0"><p className="text-sm font-bold text-slate-900 break-words">{title}</p><p className="text-xs text-slate-400">{meta}</p></div>
+    {children && <div className="flex flex-wrap gap-2 ml-auto" onClick={(e) => e.stopPropagation()}>{children}</div>}
   </div>
 );
 const Box = ({ title, extra, children }) => (
@@ -23,32 +26,6 @@ const Box = ({ title, extra, children }) => (
     <div className="flex flex-col gap-2">{children}</div>
   </section>
 );
-const isDrive = (url) => /drive\.google\.com|docs\.google\.com/.test(url || "");
-const drivePreview = (url) => (url || "").replace(/\/view(\?.*)?$/, "/preview").replace(/\/edit(\?.*)?$/, "/preview");
-
-/** Full-screen viewer for a PDF or a video. */
-function Viewer({ item, onClose }) {
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  let body;
-  if (item.kind === "pdf") body = isDrive(item.url) ? <SecureEmbed src={drivePreview(item.url)} title={item.title} /> : <div className="pv-scroll"><SecurePdfViewer url={item.url} title={item.title} /></div>;
-  else if (item.video?.type === "bunny") body = <div className="flex-1 flex items-center justify-center p-4"><div className="w-full max-w-5xl aspect-video"><HlsPlayer src={item.video.streamUrl} title={item.title} /></div></div>;
-  else body = <div className="flex-1 p-4"><SecureEmbed src={drivePreview(item.video?.url)} title={item.title} /></div>;
-  return (
-    <div className="pv-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="pv-bar">
-        <span className="pv-kind">{item.kind === "pdf" ? "PDF" : "Video"}</span>
-        <p className="text-sm font-semibold text-white truncate flex-1">{item.title}</p>
-        <button className="pv-tool" onClick={onClose} aria-label="Close preview">✕</button>
-      </div>
-      {body}
-    </div>
-  );
-}
-
 export default function SessionDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -89,11 +66,18 @@ export default function SessionDetail() {
   const lesson = (session.lessons || [])[0];
   const t = typeOf(session.sessionRelationalType);
 
+  // the teacher's files: the explanation, the session and its answers (PDF or PowerPoint), the lessons' files, a link
   const pdfs = [];
-  if (session.teacher_explanation_pdf) pdfs.push({ title: "Teacher explanation", meta: "Uploaded by your teacher after the session", url: session.teacher_explanation_pdf });
-  if (session.session_pdf) pdfs.push({ title: "Session worksheet", meta: "Your copy", url: session.session_pdf });
-  (session.materials || []).forEach((m) => { if (m.session_pdf && m.session_pdf !== session.session_pdf) pdfs.push({ title: m.name, meta: "Lesson material", url: m.session_pdf }); });
-  if (session.materialLink) pdfs.push({ title: "Class material", meta: "Shared link", url: session.materialLink });
+  const seen = new Set();
+  const add = (d) => { if (d.url && !seen.has(d.url)) { seen.add(d.url); pdfs.push(d); } };
+  if (session.teacher_explanation_pdf) add({ title: "Teacher explanation", meta: "Uploaded by your teacher after the session", url: session.teacher_explanation_pdf, icon: "pdf", tone: "brand" });
+  if (session.session_pdf) add({ title: "Session", meta: "The session sheet", url: session.session_pdf, icon: "pdf", tone: "brand" });
+  if (session.session_answers_pdf) add({ title: "Answers", meta: "The session with the teacher's solutions", url: session.session_answers_pdf, icon: "check", tone: "green" });
+  (session.materials || []).forEach((m) => {
+    add({ title: m.name, meta: "Lesson session", url: m.session_pdf, icon: "pdf", tone: "brand" });
+    add({ title: `${m.name} — answers`, meta: "The teacher's solutions", url: m.session_answers_pdf, icon: "check", tone: "green" });
+  });
+  if (session.materialLink) add({ title: "Class material", meta: "Shared link", url: session.materialLink, icon: "pdf", tone: "brand" });
   const ideas = (session.lessons || []).flatMap((l) => (l.ideas || []).map((i) => ({ ...i, lessonName: l.name })));
   // attended, but the lesson access (content days) ran out
   const accessExpired = (session.lessons || []).some((l) => l.accessExpired);
@@ -157,38 +141,48 @@ export default function SessionDetail() {
                 <p className="text-sm text-slate-500">Watch your live session again — recorded by your teacher.</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button className="pl-btn primary" onClick={() => setViewing({ kind: "video", title: `${session.name} — recording`, video: { type: "external", url: session.recordingLink } })}>▶ Watch</button>
+                <button className="pl-btn primary" onClick={() => setViewing({ kind: "video", title: `${session.name} — recording`, url: session.recordingLink })}>▶ Watch</button>
                 <a className="pl-btn" href={session.recordingLink} target="_blank" rel="noopener noreferrer">Open in Drive</a>
               </div>
             </section>
           )}
-          <Box title="Uploaded by your teacher">
-            {pdfs.length ? pdfs.map((d) => (
-              <Row key={d.url} icon="pdf" tone="brand" title={d.title} meta={d.meta}><button className="pl-btn" onClick={() => setViewing({ kind: "pdf", ...d })}>Preview</button></Row>
-            )) : <p className="text-sm text-slate-400">{attended ? "Nothing uploaded yet." : "Opens after you attend."}</p>}
-          </Box>
-          <Box title="Videos">
-            {ideas.filter((i) => i.video).length ? ideas.filter((i) => i.video).map((i) => (
-              <Row key={i.id} icon="video" tone="blue" title={i.idea} meta={i.lessonName}><button className="pl-btn" onClick={() => setViewing({ kind: "video", title: i.idea, video: i.video })}>▶ Watch</button></Row>
-            )) : <p className="text-sm text-slate-400">{accessExpired ? "Your access to this lesson’s videos has ended. Attend a session of this lesson again to open them, or ask the admin." : session.lessons?.some((l) => l.ideasLocked) ? "Videos open after you attend." : "No videos for this session."}</p>}
-          </Box>
+          {/* left: the teacher's files, the quizzes under them */}
+          <div className="flex flex-col gap-4 min-w-0">
+            <Box title="Uploaded by your teacher">
+              {pdfs.length ? pdfs.map((d) => (
+                <Row key={d.url} icon={d.icon} tone={d.tone} title={d.title} meta={d.meta} onOpen={() => setViewing({ kind: "pdf", ...d })}>
+                  <button className="pl-btn" onClick={() => setViewing({ kind: "pdf", ...d })}>Preview</button>
+                </Row>
+              )) : <p className="text-sm text-slate-400">{attended ? "Nothing uploaded yet." : "Opens after you attend."}</p>}
+            </Box>
+            <Box title="Quizzes">
+              {quizzes.length ? quizzes.map((q) => (
+                <Row key={q.id} icon="exam" tone="slate" title={q.title} meta={[q.durationMinutes ? `${q.durationMinutes} min` : "", q.totalScore ? `${q.totalScore} points` : ""].filter(Boolean).join(" · ") || "Quiz"}>
+                  <button className="pl-btn primary" onClick={() => startQuiz(q)} disabled={starting === q.id}>{starting === q.id ? "Starting…" : "Start quiz"}</button>
+                </Row>
+              )) : <p className="text-sm text-slate-400">No quizzes for this lesson.</p>}
+              {lesson && <button className="pl-btn self-start" onClick={() => navigate(`/user/lesson/${lesson.id}`)}>Open the lesson →</button>}
+            </Box>
+          </div>
+          {/* right: the ideas — each with its sheet and its video side by side; the row opens both together */}
           <Box title="Lesson ideas">
-            {ideas.filter((i) => i.pdf).length ? ideas.filter((i) => i.pdf).map((i) => (
-              <Row key={i.id} icon="book" tone="amber" title={i.idea} meta={i.lessonName}><button className="pl-btn" onClick={() => setViewing({ kind: "pdf", title: i.idea, url: i.pdf })}>Preview</button></Row>
-            )) : <p className="text-sm text-slate-400">No idea sheets for this session.</p>}
-          </Box>
-          <Box title="Quizzes">
-            {quizzes.length ? quizzes.map((q) => (
-              <Row key={q.id} icon="exam" tone="slate" title={q.title} meta={[q.durationMinutes ? `${q.durationMinutes} min` : "", q.totalScore ? `${q.totalScore} points` : ""].filter(Boolean).join(" · ") || "Quiz"}>
-                <button className="pl-btn primary" onClick={() => startQuiz(q)} disabled={starting === q.id}>{starting === q.id ? "Starting…" : "Start quiz"}</button>
-              </Row>
-            )) : <p className="text-sm text-slate-400">No quizzes for this lesson.</p>}
-            {lesson && <button className="pl-btn self-start" onClick={() => navigate(`/user/lesson/${lesson.id}`)}>Open the lesson →</button>}
+            {ideas.length ? ideas.map((i) => {
+              const video = ideaVideo(i);
+              const both = () => setViewing({ kind: "idea", title: i.idea, pdf: i.pdf || null, video });
+              return (
+                <Row key={i.id} icon={video ? "video" : "book"} tone={video ? "blue" : "amber"} title={i.idea}
+                  meta={[i.lessonName, [video ? "Video" : "", i.pdf ? "PDF" : ""].filter(Boolean).join(" + ")].filter(Boolean).join(" · ")}
+                  onOpen={(i.pdf || video) ? both : undefined}>
+                  {i.pdf && <button className="pl-btn" onClick={() => setViewing({ kind: "pdf", title: i.idea, url: i.pdf })}><Icon name="pdf" size={15} /> Preview</button>}
+                  {video && <button className="pl-btn" onClick={() => setViewing({ kind: "video", title: i.idea, ...video })}>▶ Watch</button>}
+                </Row>
+              );
+            }) : <p className="text-sm text-slate-400">{accessExpired ? "Your access to this lesson’s ideas has ended. Attend a session of this lesson again to open them, or ask the admin." : session.lessons?.some((l) => l.ideasLocked) ? "The ideas open after you attend." : "No ideas for this session."}</p>}
           </Box>
         </div>
       )}
 
-      {viewing && <Viewer item={viewing} onClose={() => setViewing(null)} />}
+      {viewing && <MaterialViewer item={viewing} onClose={() => setViewing(null)} />}
       {rating && (
         <SessionRatingModal
           sessionId={session.id}

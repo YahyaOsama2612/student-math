@@ -168,10 +168,15 @@ const ContentDetails = () => {
                 const open = (idea.pdf || video) ? () => setViewing({ kind: "idea", title: idea.idea, pdf: idea.pdf || null, video }) : undefined;
                 return (
                   <MatRow key={idea.id} lead={<span className="nt-icon amber font-extrabold">{idea.ideaOrder}</span>} title={idea.idea} meta={kinds} onOpen={open}>
-                    {open && (
-                      <span className="pl-btn">
-                        {video ? "▶" : <Icon name="pdf" size={15} />} Open
-                      </span>
+                    {idea.pdf && (
+                      <button className="pl-btn" onClick={(e) => { e.stopPropagation(); setViewing({ kind: "pdf", title: `PDF: ${idea.idea}`, url: idea.pdf }); }}>
+                        <Icon name="pdf" size={15} /> Preview
+                      </button>
+                    )}
+                    {video && (
+                      <button className="pl-btn" onClick={(e) => { e.stopPropagation(); setViewing({ kind: "video", title: `Video: ${idea.idea}`, ...video }); }}>
+                        ▶ Watch
+                      </button>
                     )}
                   </MatRow>
                 );
