@@ -163,16 +163,15 @@ const ContentDetails = () => {
             <Box title={`Covered ideas (${ideasList.length})`}>
               {ideasList.map((idea) => {
                 const video = ideaVideo(idea);
-                const kinds = [idea.pdf ? "PDF" : "", video ? "Video" : ""].filter(Boolean).join(" · ");
+                const kinds = [video ? "Video" : "", idea.pdf ? "PDF" : ""].filter(Boolean).join(" + ");
+                // one click opens the idea: its video and its PDF together, or the one it has
+                const open = (idea.pdf || video) ? () => setViewing({ kind: "idea", title: idea.idea, pdf: idea.pdf || null, video }) : undefined;
                 return (
-                  <MatRow key={idea.id} lead={<span className="nt-icon amber font-extrabold">{idea.ideaOrder}</span>} title={idea.idea} meta={kinds}>
-                    {video && (
-                      <button className="pl-btn" onClick={() => setViewing({ kind: "video", title: `Video: ${idea.idea}`, ...video })}>▶ Watch</button>
-                    )}
-                    {idea.pdf && (
-                      <button className="pl-btn" onClick={() => setViewing({ kind: "pdf", title: `PDF: ${idea.idea}`, url: idea.pdf })}>
-                        <Icon name="pdf" size={15} /> Preview PDF
-                      </button>
+                  <MatRow key={idea.id} lead={<span className="nt-icon amber font-extrabold">{idea.ideaOrder}</span>} title={idea.idea} meta={kinds} onOpen={open}>
+                    {open && (
+                      <span className="pl-btn">
+                        {video ? "▶" : <Icon name="pdf" size={15} />} Open
+                      </span>
                     )}
                   </MatRow>
                 );

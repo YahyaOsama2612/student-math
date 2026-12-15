@@ -5,9 +5,12 @@ import Icon from "@/components/portal/Icon";
 
 export { money } from "@/lib/currency";
 
-/** Material row (same look as the session page rows). `lead` replaces the icon tile. */
-export const MatRow = ({ icon, tone = "slate", lead, title, meta, children }) => (
-  <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl border border-slate-100 bg-white">
+/** Material row (same look as the session page rows). `lead` replaces the icon tile; with `onOpen` the whole row opens it. */
+export const MatRow = ({ icon, tone = "slate", lead, title, meta, children, onOpen }) => (
+  <div
+    className={`flex flex-wrap items-center gap-3 p-3 rounded-xl border border-slate-100 bg-white${onOpen ? " cursor-pointer hover:border-slate-300 hover:bg-slate-50 transition-colors" : ""}`}
+    {...(onOpen ? { role: "button", tabIndex: 0, onClick: onOpen, onKeyDown: (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen()) } : {})}
+  >
     {lead ?? <span className={`nt-icon ${tone}`}><Icon name={icon} size={16} /></span>}
     <div className="flex-[1_1_10rem] min-w-0">
       <p className="text-sm font-bold text-slate-900 break-words">{title}</p>
