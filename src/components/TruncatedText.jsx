@@ -19,7 +19,7 @@ const TruncatedText = ({ text, limit = 18 }) => {
 
       {/* Popup */}
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+        <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/50">
           <div className="bg-card p-6 rounded-lg max-w-lg w-full shadow-lg relative">
             <button
               onClick={() => setOpen(false)}

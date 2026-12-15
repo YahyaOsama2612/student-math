@@ -653,7 +653,7 @@ const ReportPreview = ({
   const isPdf = report === "pdf";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-2 sm:p-6">
+    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/80 p-2 sm:p-6">
       <div className="flex h-[95vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-slate-100 shadow-2xl">
         <div className="flex shrink-0 items-center justify-between border-b bg-white px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
