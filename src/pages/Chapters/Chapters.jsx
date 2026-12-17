@@ -56,6 +56,16 @@ const Chapters = () => {
   // drop null / incomplete rows
   const chapters = (data?.data?.chapters || []).filter((item) => item && item.chapter && item.chapter.id && item.chapter.name);
   const courseName = chapters[0]?.course?.name;
+  // by semester, in the order their first chapter comes; chapters without a semester last
+  const semesterGroups = [];
+  chapters.forEach((item) => {
+    const key = item.semester?.id || "none";
+    let g = semesterGroups.find((x) => x.key === key);
+    if (!g) semesterGroups.push((g = { key, name: item.semester?.name || "Other chapters", items: [] }));
+    g.items.push(item);
+  });
+  semesterGroups.sort((a, b) => (a.key === "none") - (b.key === "none"));
+  const bySemester = semesterGroups.some((g) => g.key !== "none");
 
   // selected chapters with the plan picked for each one
   const [selectedChapters, setSelectedChapters] = useState([]);
@@ -96,13 +106,37 @@ const Chapters = () => {
             <p className="text-sm text-slate-500">This course has no chapters to show.</p>
           </section>
         ) : (
+          <div className="space-y-6">
+            {bySemester && semesterGroups.length > 1 && (
+              <nav className="flex flex-wrap gap-2" aria-label="Semesters">
+                {semesterGroups.map((g) => (
+                  <button key={g.key} type="button"
+                    onClick={() => document.getElementById(`sem-${g.key}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                    className="px-3.5 py-1.5 rounded-full text-xs font-bold border bg-white text-slate-600 border-slate-200 hover:border-one hover:text-one">
+                    {g.name} <span className="opacity-60">{g.items.length}</span>
+                  </button>
+                ))}
+              </nav>
+            )}
+            {semesterGroups.map((g) => (
+            <section key={g.key} id={`sem-${g.key}`} className="scroll-mt-20">
+              {bySemester && (
+                <div className="flex items-center gap-3 mb-3">
+                  <span className="w-9 h-9 rounded-xl bg-[#FDECEC] text-one flex items-center justify-center shrink-0"><Icon name="book" size={16} /></span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-extrabold text-one uppercase tracking-wider">{g.key === "none" ? "Not in a semester" : "Semester"}</p>
+                    <h2 className="font-extrabold text-gray-900 text-lg leading-tight">{g.name}</h2>
+                  </div>
+                  <span className="ml-auto text-xs font-bold text-slate-400">{g.items.length} chapter{g.items.length === 1 ? "" : "s"}</span>
+                </div>
+              )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {chapters.map((item) => {
+            {g.items.map((item) => {
               if (!item?.chapter) return null;
               const inCart = selectedChapters.find((c) => c.chapterId === item.chapter.id);
               const pricePlans = item.chapter?.pricePlans || [];
               const currentPlan = inCart ? pricePlans.find((p) => p?.id === inCart.planId) : getDefaultPlan(pricePlans);
-              const meta = [item?.teacher?.name, item?.semester?.name].filter(Boolean).join(" · ");
+              const meta = [item?.teacher?.name, bySemester ? null : item?.semester?.name].filter(Boolean).join(" · ");
               return (
                 <div key={item.chapter.id} className={`card p-5 flex flex-col gap-3 ${inCart ? "ring-2 ring-[#7d0a0a]" : ""}`}>
                   <div className="flex items-start gap-3">
@@ -131,6 +165,9 @@ const Chapters = () => {
                 </div>
               );
             })}
+          </div>
+            </section>
+            ))}
           </div>
         )}
       </div>
