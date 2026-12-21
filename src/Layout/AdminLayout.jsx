@@ -116,7 +116,7 @@ function NotificationBell() {
                 <span className="nt-icon brand"><Icon name={n.materialLink || n.materialFile ? "link" : "bell"} size={16} /></span>
                 <span className="nt-body">
                   <span className="nt-text" style={{ color: "#334155", WebkitLineClamp: 3 }}>{n.text}</span>
-                  <span className="nt-meta">{timeAgo(n.dateTime)} · MathPortal</span>
+                  <span className="nt-meta">{timeAgo(n.dateTime)} · MathsHouse</span>
                 </span>
                 {!n.isRead && <span className="nt-dot"></span>}
               </button>
@@ -200,8 +200,8 @@ function Shell() {
 
   const active = (SECTION_OF.find(([re]) => re.test(location.pathname)) || [null, ""])[1];
   const page = location.pathname.split("/")[2];
-  const title = NAV.find((n) => n.key === active)?.label || TITLES[page] || "MathPortal";
-  useEffect(() => { document.title = active === "home" ? "MathPortal Student" : `${title} — MathPortal`; }, [active, title]);
+  const title = NAV.find((n) => n.key === active)?.label || TITLES[page] || "MathsHouse";
+  useEffect(() => { document.title = active === "home" ? "MathsHouse Student" : `${title} — MathsHouse`; }, [active, title]);
 
   const name = profile?.fullName || profile?.nickname || "Student";
   const sub = [profile?.category?.name, profile?.grade?.name].filter(Boolean).join(" · ") || "Student";
@@ -260,8 +260,8 @@ function Shell() {
           </div>
         </div>
         <button className="flex items-center gap-2 lg:hidden" onClick={() => navigate("/user/home")}>
-          <img src="/favicon.svg" alt="MathPortal" className="w-8 h-8 rounded-lg" />
-          <span className="text-lg font-bold text-slate-800 tracking-tight">Math<span className="text-one">Portal</span></span>
+          <img src="/favicon.svg" alt="MathsHouse" className="w-8 h-8 rounded-lg" />
+          <span className="text-lg font-bold text-slate-800 tracking-tight">Maths<span className="text-one">House</span></span>
         </button>
         <div className="flex items-center gap-2 sm:gap-3">
           {impersonated && (
@@ -277,9 +277,9 @@ function Shell() {
       {/* Sidebar (desktop) */}
       <aside className="s-side" aria-label="Student navigation">
         <div className="s-side-head flex items-center gap-3 px-5 h-16 border-b border-slate-100 shrink-0">
-          <img src="/favicon.svg" alt="MathPortal" className="w-9 h-9 rounded-lg shadow-sm" />
+          <img src="/favicon.svg" alt="MathsHouse" className="w-9 h-9 rounded-lg shadow-sm" />
           <div className="s-hide-c leading-tight min-w-0">
-            <div className="font-bold text-lg text-gray-900 tracking-tight whitespace-nowrap">Math<span className="text-one">Portal</span></div>
+            <div className="font-bold text-lg text-gray-900 tracking-tight whitespace-nowrap">Maths<span className="text-one">House</span></div>
             <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest whitespace-nowrap">Student portal</div>
           </div>
         </div>

@@ -1162,10 +1162,10 @@ const ExamReportPreview = ({
                   className="block font-serif text-2xl italic"
                   style={{ color: BRAND }}
                 >
-                  Maths House
+                  MathsHouse
                 </span>
                 <span className="block border-t border-slate-300 pt-1 font-bold uppercase tracking-widest">
-                  Signature by Maths House
+                  Signature by MathsHouse
                 </span>
               </span>
             </footer>

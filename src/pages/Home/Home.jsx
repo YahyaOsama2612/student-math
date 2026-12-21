@@ -33,7 +33,7 @@ function Hero() {
             <p className="text-sm font-semibold text-white/70">{hello} · {today}</p>
             {profile?.nickname && <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-white/15 border border-white/25" title="Your nickname">{profile.nickname}</span>}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">{first ? `Welcome back, ${first}` : "Welcome back to MathPortal"}</h1>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">{first ? `Welcome back, ${first}` : "Welcome back to MathsHouse"}</h1>
           {up ? (
             <div className="mt-4 bg-white/10 border border-white/20 rounded-xl p-4">
               <p className="text-[10px] font-extrabold uppercase tracking-widest text-white/60">Next session · {relDay(up.iso)}, {fmtTime(up.start)}</p>

@@ -179,7 +179,7 @@ const SessionRatingModal = ({
         </div>
         {required && (
           <div className="px-6 md:px-8 py-3 bg-amber-50 border-b border-amber-100 text-sm text-amber-800">
-            Please rate this session and write a short comment to continue — your teacher and MathPortal read every rating.
+            Please rate this session and write a short comment to continue — your teacher and MathsHouse read every rating.
           </div>
         )}
 

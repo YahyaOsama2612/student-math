@@ -205,7 +205,7 @@ const Enrollment = () => {
   return (
     <Page wide>
       <div className="max-w-6xl mx-auto">
-        <PageHead title="Checkout" text={`Prices in ${code}. Choose one of the payment methods MathPortal has enabled.`}>
+        <PageHead title="Checkout" text={`Prices in ${code}. Choose one of the payment methods MathsHouse has enabled.`}>
           <button className="btn-ghost" onClick={() => navigate(-1)}>← Continue shopping</button>
         </PageHead>
 

@@ -35,7 +35,7 @@ const [openIndex, setOpenIndex] = useState(null);
           <TbMathSymbols size={35} className="text-one shrink-0" />
           <h1 className={`font-bold text-xl text-one whitespace-nowrap transition-all duration-300 
             ${!isExpanded ? "md:opacity-0 md:-translate-x-10" : "opacity-100 translate-x-0"}`}>
-Math House          </h1>
+MathsHouse          </h1>
         </div>
 
         {/* زر إغلاق الموبايل */}

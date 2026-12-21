@@ -824,10 +824,10 @@ const ReportPreview = ({
               </span>
               <span className="text-center">
                 <span className="block font-serif text-2xl italic text-[#8B1A1A]">
-                  Maths House
+                  MathsHouse
                 </span>
                 <span className="block border-t border-slate-300 pt-1 font-bold uppercase tracking-widest">
-                  Signature by Maths House
+                  Signature by MathsHouse
                 </span>
               </span>
             </footer>
@@ -907,7 +907,7 @@ const DiagnosticReviewDashboard = ({ data, attemptId, onCheckout }) => {
       institution: firstValue(
         data?.institutionName,
         data?.institution,
-        "Maths House",
+        "MathsHouse",
       ),
       student: firstValue(
         data?.studentName,

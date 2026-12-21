@@ -1,15 +1,22 @@
 import { useState, useEffect } from "react";
-import { toast, Toaster } from "react-hot-toast";
+import { toast } from "react-hot-toast";
 import { Link, useNavigate } from "react-router-dom";
-import { TbMathFunction, TbArrowRight } from "react-icons/tb";
 import api from "../api/api";
 import { Eye, EyeOff } from "lucide-react";
+import AuthShell from "./AuthShell";
+
+/* Student Log in — in the shared AuthShell frame (red brand panel + form side). */
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const Login = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [errEmail, setErrEmail] = useState("");
+  const [errPassword, setErrPassword] = useState("");
 
   // If an admin opened this page with ?token=... (impersonation), pick it
   // up here, store it, and skip straight to the dashboard instead of
@@ -36,11 +43,11 @@ const Login = () => {
     e.preventDefault();
     // the email exactly as admin gave it, without spaces copied around it
     const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail) return toast.error("Email is required");
-    if (!password) return toast.error("Password is required");
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(cleanEmail)) return toast.error("Please enter a valid email");
+    const eErr = !cleanEmail ? "Email is required." : EMAIL_RE.test(cleanEmail) ? "" : "Enter a valid email address.";
+    const pErr = !password ? "Password is required." : "";
+    setErrEmail(eErr);
+    setErrPassword(pErr);
+    if (eErr || pErr) return;
 
     setLoading(true);
     try {
@@ -76,140 +83,63 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex bg-white font-sans text-left" dir="ltr">
-      {/* 1. Left Section: Login Form */}
-      <div className="w-full lg:w-1/2 flex flex-col justify-center items-center p-8 md:p-16 bg-white z-10">
-        <div className="w-full max-w-md mx-auto">
-          {/* Logo & Platform Name */}
-          <div className="flex items-center gap-3 mb-12 justify-start">
-            <div className="w-12 h-12 bg-one rounded-2xl flex items-center justify-center shadow-lg shadow-one/20">
-              <TbMathFunction className="w-7 h-7 text-white" />
-            </div>
-            <h1 className="text-3xl font-extrabold text-slate-950 tracking-tight">
-              Math<span className="text-one">Portal</span>
-            </h1>
-          </div>
+    <AuthShell active="login">
+      <form onSubmit={handleLogin} noValidate>
+        <h2 className="lp-h2">Welcome back</h2>
+        <p className="lp-sub">Log in to join your classes and continue your homework.</p>
 
-          {/* Welcome Text */}
-          <div className="mb-10">
-            <h2 className="text-4xl font-bold text-slate-950 mb-3">
-              Welcome Back!
-            </h2>
-            <p className="text-slate-600 text-lg font-medium">
-              Sign in to access the teacher dashboard.
-            </p>
-          </div>
-
-          {/* Login Form */}
-          <form className="space-y-6" onSubmit={handleLogin}>
-            <div>
-              <label className="block text-sm font-semibold text-slate-800 mb-2.5 text-left">
-                Email Address
-              </label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@school.com"
-                className="w-full px-5 py-4 bg-white border border-slate-200 rounded-2xl focus:ring-4 focus:ring-one/10 focus:border-one outline-none transition-all text-slate-700 placeholder:text-slate-400"
-              />
-            </div>
-
-            <div>
-              <div className="flex justify-between items-center mb-2.5">
-                <label className="block text-sm font-semibold text-slate-800">
-                  Password
-                </label>
-                <Link
-                  to="/forgetpassword"
-                  className="text-sm font-medium text-one hover:text-[#5a0707] transition-colors"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <div className="relative">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full px-5 py-4 bg-white border border-slate-200 rounded-2xl focus:ring-4 focus:ring-one/10 focus:border-one outline-none transition-all text-slate-700 placeholder:text-slate-400"
-                />
-                <button
-                  type="button"
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-one transition-colors"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? (
-                    <EyeOff className="w-5 h-5" />
-                  ) : (
-                    <Eye className="w-5 h-5" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <button
-              disabled={loading}
-              type="submit"
-              className="w-full bg-one hover:bg-[#5a0707] text-white font-bold py-4 rounded-2xl transition-all duration-300 shadow-lg shadow-one/20 flex items-center justify-center gap-3 group text-lg"
-            >
-              {loading ? "Logging In..." : "Log In"}{" "}
-              <TbArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-            </button>
-          </form>
-          <div className="text-center pt-2">
-            <p className="text-slate-500 text-sm">
-              Don’t have an account?{" "}
-              <button
-                type="button"
-                onClick={() => navigate("/signup")}
-                className="text-one font-semibold hover:underline"
-              >
-                Sign Up
-              </button>
-            </p>
-          </div>
-
-          {/* Footer */}
-          <div className="mt-16 text-center text-sm text-slate-500">
-            © {new Date().getFullYear()} MathPortal Education. All rights
-            reserved.
-          </div>
-        </div>
-      </div>
-
-      {/* 2. Right Section: Image */}
-      <div className="hidden lg:block lg:w-1/2 relative overflow-hidden">
-        {/* Background Image */}
-        <img
-          src="https://images.unsplash.com/photo-1635070041078-e363dbe005cb?q=80&w=2000&auto=format&fit=crop"
-          alt="Mathematics Education"
-          className="absolute inset-0 w-full h-full object-cover"
+        <label htmlFor="s-email" className="lp-label">Email address<span className="lp-req" aria-hidden="true">*</span></label>
+        <input
+          id="s-email"
+          type="email"
+          required
+          aria-required="true"
+          aria-invalid={!!errEmail}
+          autoComplete="email"
+          className={`lp-field${errEmail ? " bad" : ""}`}
+          value={email}
+          onChange={(e) => { setEmail(e.target.value); setErrEmail(""); }}
+          placeholder="you@example.com"
+          disabled={loading}
         />
+        <p className="lp-err" role="alert">{errEmail}</p>
 
-        {/* Dark Red Overlay for theme consistency */}
-        <div className="absolute inset-0 bg-gradient-to-t from-one/90 to-transparent opacity-80"></div>
-
-        {/* Text on Image */}
-        <div className="absolute bottom-16 left-16 right-16 text-left z-20">
-          <div className="bg-white/10 backdrop-blur-md p-8 rounded-3xl border border-white/20 inline-block">
-            <TbMathFunction className="w-12 h-12 text-white mb-4" />
-            <h3 className="text-3xl font-bold text-white mb-3">
-              Shape the Future
-            </h3>
-            <p className="text-slate-100 text-lg max-w-md">
-              Advanced tools to manage classrooms and analyze student
-              performance in Mathematics.
-            </p>
-          </div>
+        <div className="lp-row" style={{ marginTop: 8 }}>
+          <label htmlFor="s-pass" className="lp-label" style={{ margin: 0 }}>Password<span className="lp-req" aria-hidden="true">*</span></label>
+          <Link to="/forgetpassword" className="lp-link">Forgot password?</Link>
         </div>
-      </div>
+        <div style={{ position: "relative", marginTop: 6 }}>
+          <input
+            id="s-pass"
+            type={showPassword ? "text" : "password"}
+            required
+            aria-required="true"
+            aria-invalid={!!errPassword}
+            autoComplete="current-password"
+            className={`lp-field${errPassword ? " bad" : ""}`}
+            style={{ paddingRight: 52 }}
+            value={password}
+            onChange={(e) => { setPassword(e.target.value); setErrPassword(""); }}
+            placeholder="Enter your password"
+            disabled={loading}
+          />
+          <button type="button" className="lp-eye" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"}>
+            {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+          </button>
+        </div>
+        <p className="lp-err" role="alert">{errPassword}</p>
 
-      <Toaster position="top-right" />
-    </div>
+        <button type="submit" className="lp-btn" disabled={loading} style={{ marginTop: 10 }}>
+          {loading ? <><span className="lp-spin" aria-hidden="true" /> Signing you in…</> : "Log in"}
+        </button>
+        <p className="lp-foot">
+          New to MathsHouse?{" "}
+          <button type="button" className="lp-link" onClick={() => navigate("/signup", { state: { fromTab: "login" } })}>Create an account</button>
+        </p>
+      </form>
+
+      <p className="lp-note"><span className="lp-req" aria-hidden="true">*</span> Required · Teacher or admin? Use your own portal's sign-in page.</p>
+    </AuthShell>
   );
 };
 

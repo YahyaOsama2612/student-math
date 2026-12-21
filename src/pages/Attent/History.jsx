@@ -73,7 +73,7 @@ export default function History() {
 
   return (
     <Page>
-      <PageHead title="Attendance history" text="Your finished sessions. Rate each one — your teacher and MathPortal read every rating.">
+      <PageHead title="Attendance history" text="Your finished sessions. Rate each one — your teacher and MathsHouse read every rating.">
         <button className="pl-btn" onClick={() => navigate("/user/upcoming")}>Upcoming sessions</button>
       </PageHead>
       <LiveStrip />
