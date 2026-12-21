@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import useGet from "@/hooks/useGet";
 import Icon from "@/components/portal/Icon";
 import { Page, PageHead } from "@/components/portal/ui";
-import { Crumbs, ErrorCard, PlanPickerModal, SelectionCart, SkelGrid, getDefaultPlan, money } from "@/pages/Payment/storeParts";
+import { Crumbs, ErrorCard, PlanPickerModal, SelectionCart, SkelGrid, getDefaultPlan, price, planAmount, usablePlans } from "@/pages/Payment/storeParts";
 
 /* Chapters of a course in the Store (design: courseView chapter cards). Buy chapters with a plan each;
    they collect in the cart and go to /user/enrollment together. */
@@ -44,7 +44,7 @@ const chapterItem = (item, plan) => ({
   chapterName: item.chapter.name || "Unnamed Chapter",
   planId: plan?.id || null,
   planLabel: plan?.durationLabel || "",
-  price: plan ? parseFloat(plan.totalPriceEgp) : 0,
+  price: planAmount(plan),
   rawItem: item,
 });
 
@@ -134,7 +134,7 @@ const Chapters = () => {
             {g.items.map((item) => {
               if (!item?.chapter) return null;
               const inCart = selectedChapters.find((c) => c.chapterId === item.chapter.id);
-              const pricePlans = item.chapter?.pricePlans || [];
+              const pricePlans = usablePlans(item.chapter?.pricePlans);
               const currentPlan = inCart ? pricePlans.find((p) => p?.id === inCart.planId) : getDefaultPlan(pricePlans);
               const meta = [item?.teacher?.name, bySemester ? null : item?.semester?.name].filter(Boolean).join(" · ");
               return (
@@ -147,14 +147,14 @@ const Chapters = () => {
                       {meta && <p className="text-xs text-slate-400">{meta}</p>}
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="font-extrabold text-gray-900 whitespace-nowrap">{currentPlan ? money(currentPlan.totalPriceEgp || 0) : "N/A"}</p>
-                      {currentPlan?.hasDiscount && currentPlan.priceEgp && <p className="text-xs text-slate-400 line-through">{money(currentPlan.priceEgp)}</p>}
+                      <p className="font-extrabold text-gray-900 whitespace-nowrap">{currentPlan ? price(planAmount(currentPlan)) : "N/A"}</p>
+                      {currentPlan?.hasDiscount && planAmount(currentPlan, "list") > planAmount(currentPlan) && <p className="text-xs text-slate-400 line-through">{price(planAmount(currentPlan, "list"))}</p>}
                       {currentPlan?.durationLabel && <p className="text-[11px] text-slate-400">{currentPlan.durationLabel}</p>}
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2 mt-auto">
                     {!pricePlans.length ? (
-                      <button className="btn-mini" disabled style={{ opacity: 0.55 }}>No price plans</button>
+                      <button className="btn-mini" disabled style={{ opacity: 0.55 }}>{item.chapter?.pricePlans?.length ? "Not for sale here yet" : "No price plans"}</button>
                     ) : inCart ? (
                       <button className="btn-mini primary" onClick={() => setPicking(item)}>In cart ✓</button>
                     ) : (

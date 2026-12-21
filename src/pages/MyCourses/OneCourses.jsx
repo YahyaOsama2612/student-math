@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import useGet from "@/hooks/useGet";
 import Icon from "@/components/portal/Icon";
 import { Page, TeacherAvatar } from "@/components/portal/ui";
-import { AccessPill, AccessTile, Crumbs, ErrorCard, PlanCards, money } from "@/pages/Payment/storeParts";
+import { AccessPill, AccessTile, Crumbs, ErrorCard, PlanCards, getDefaultPlan, price, planAmount, usablePlans } from "@/pages/Payment/storeParts";
 
 /* One course in the Store (design: courseView) — pick an access plan and buy, or open its chapters. */
 const OneCourses = () => {
@@ -12,16 +12,15 @@ const OneCourses = () => {
 
   const { data, loading, error } = useGet(`/api/user/courses/${id}`);
   const course = data?.data;
+  const plans = usablePlans(course?.pricePlans); // abroad: only plans with a USD price
 
   // the price plan the student picked
   const [selectedPlan, setSelectedPlan] = useState(null);
 
   // start on the default plan once the course loads
   useEffect(() => {
-    if (course?.pricePlans && course.pricePlans.length > 0) {
-      const defaultPlan = course.pricePlans.find((plan) => plan.isDefault) || course.pricePlans[0];
-      setSelectedPlan(defaultPlan);
-    }
+    const defaultPlan = getDefaultPlan(course?.pricePlans);
+    if (defaultPlan) setSelectedPlan(defaultPlan);
   }, [course]);
 
   if (loading || (!data && !error)) {
@@ -51,11 +50,11 @@ const OneCourses = () => {
             courseName: course.name,
             planId: selectedPlan.id,
             planLabel: selectedPlan.durationLabel,
-            price: parseFloat(selectedPlan.totalPriceEgp),
+            price: planAmount(selectedPlan),
           },
         ],
         ids: [course.id],
-        price: parseFloat(selectedPlan.totalPriceEgp),
+        price: planAmount(selectedPlan),
         name: course.name,
       },
     });
@@ -85,8 +84,8 @@ const OneCourses = () => {
             <AccessPill open={isPurchased} />
           </div>
           <p className="text-sm text-gray-600">{course.description || "No description provided for this course yet."}</p>
-          {course.pricePlans?.length > 0 && !isPurchased && (
-            <p className="text-xs font-bold text-slate-400 mt-1">{course.pricePlans.length} access plan{course.pricePlans.length === 1 ? "" : "s"}</p>
+          {plans.length > 0 && !isPurchased && (
+            <p className="text-xs font-bold text-slate-400 mt-1">{plans.length} access plan{plans.length === 1 ? "" : "s"}</p>
           )}
         </div>
       </section>
@@ -94,11 +93,11 @@ const OneCourses = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Details */}
         <div className="lg:col-span-2 flex flex-col gap-4">
-          {!isPurchased && course.pricePlans?.length > 0 && box(
+          {!isPurchased && plans.length > 0 && box(
             "Choose your access",
             <>
               <p className="text-sm text-slate-500 mb-3">Content is unlocked for the time you choose.</p>
-              <PlanCards plans={course.pricePlans} value={selectedPlan?.id} onPick={setSelectedPlan} />
+              <PlanCards plans={plans} value={selectedPlan?.id} onPick={setSelectedPlan} />
             </>,
           )}
 
@@ -131,12 +130,12 @@ const OneCourses = () => {
               <p className="text-2xl font-extrabold text-green-600 mb-1">Owned & unlocked</p>
             ) : selectedPlan ? (
               <div className="mb-1">
-                <p className="text-3xl font-extrabold text-gray-900">{money(selectedPlan.totalPriceEgp)}</p>
-                {selectedPlan.hasDiscount && <p className="text-sm text-slate-400 line-through">{money(selectedPlan.priceEgp)}</p>}
+                <p className="text-3xl font-extrabold text-gray-900">{price(planAmount(selectedPlan))}</p>
+                {selectedPlan.hasDiscount && planAmount(selectedPlan, "list") > planAmount(selectedPlan) && <p className="text-sm text-slate-400 line-through">{price(planAmount(selectedPlan, "list"))}</p>}
                 <p className="text-xs text-slate-500 mt-1">Valid for {selectedPlan.durationLabel}</p>
               </div>
             ) : (
-              <p className="text-2xl font-extrabold text-gray-900 mb-1">N/A</p>
+              <p className="text-2xl font-extrabold text-gray-900 mb-1">{course.pricePlans?.length ? "Not for sale in your country yet" : "N/A"}</p>
             )}
 
             <div className="border-t border-slate-100 my-4"></div>
@@ -169,7 +168,7 @@ const OneCourses = () => {
               ) : (
                 <>
                   <button className="btn-primary" onClick={handleProceedToBuy} disabled={!selectedPlan} style={!selectedPlan ? { opacity: 0.55 } : undefined}>
-                    <Icon name="store" size={16} /> {selectedPlan ? `Buy now · ${money(selectedPlan.totalPriceEgp)}` : "Buy now"}
+                    <Icon name="store" size={16} /> {selectedPlan ? `Buy now · ${price(planAmount(selectedPlan))}` : "Buy now"}
                   </button>
                   <button className="btn-light" onClick={() => navigate(`/user/chapters/${course.id}`)}><span>See chapters & lessons</span></button>
                 </>

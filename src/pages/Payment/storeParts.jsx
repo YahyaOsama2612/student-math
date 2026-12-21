@@ -5,18 +5,14 @@ import { useNavigate } from "react-router-dom";
 import Icon from "@/components/portal/Icon";
 import { Modal } from "@/components/portal/ui";
 
-/** Prices in the student's currency (lib/currency.js); egp() for amounts actually paid. */
-export { money, egp, moneyBoth } from "@/lib/currency";
-import { money, getCurrent } from "@/lib/currency";
+/** Prices (lib/currency.js): planAmount(plan) = EGP in Egypt / USD abroad, shown with price(); money() for EGP (wallet). */
+export { money, egp, moneyBoth, price, planAmount, usablePlans, isAbroad, getDefaultPlan, transferAmount } from "@/lib/currency";
+import { money, getCurrent, price as showPrice, planAmount, usablePlans, getDefaultPlan } from "@/lib/currency";
 
-export const getDefaultPlan = (plans) => {
-  if (!plans || plans.length === 0) return null;
-  return plans.find((plan) => plan.isDefault) || plans[0];
-};
 
-/** Cheapest plan price (for "from X"). */
+/** Cheapest plan price (for "from X"), in the student's unit. */
 export const fromPrice = (plans) => {
-  const list = (plans || []).map((p) => parseFloat(p?.totalPriceEgp)).filter((v) => !Number.isNaN(v));
+  const list = usablePlans(plans).map((p) => planAmount(p));
   return list.length ? Math.min(...list) : null;
 };
 
@@ -59,7 +55,8 @@ export function PlanCards({ plans, value, onPick }) {
     <div className={`grid grid-cols-1 ${cols >= 2 ? "sm:grid-cols-2" : ""} ${cols >= 3 ? "lg:grid-cols-3" : ""} gap-3`}>
       {plans.map((p) => {
         const on = value === p.id;
-        const price = parseFloat(p.totalPriceEgp);
+        const price = planAmount(p);
+        const list = planAmount(p, "list");
         const days = Number(p.durationDays) || 0;
         return (
           <button
@@ -70,9 +67,9 @@ export function PlanCards({ plans, value, onPick }) {
             className={`text-left rounded-2xl border p-4 transition ${on ? "border-one ring-2 ring-[#7d0a0a] bg-red-50/40" : "border-slate-200 hover:border-slate-400 bg-white"}`}
           >
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 truncate">{p.durationLabel || "Plan"}</p>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1">{money(price)}</p>
-            {p.hasDiscount && p.priceEgp && <p className="text-xs text-slate-400 line-through">{money(p.priceEgp)}</p>}
-            {days > 0 && <p className="text-xs text-slate-500">{days} days of access · {money(price / days)} / day</p>}
+            <p className="text-2xl font-extrabold text-slate-900 mt-1">{showPrice(price)}</p>
+            {p.hasDiscount && list > price && <p className="text-xs text-slate-400 line-through">{showPrice(list)}</p>}
+            {days > 0 && <p className="text-xs text-slate-500">{days} days of access · {showPrice(price / days)} / day</p>}
           </button>
         );
       })}
@@ -81,7 +78,8 @@ export function PlanCards({ plans, value, onPick }) {
 }
 
 /** "Choose your access" dialog → adds the item to the selection with the picked plan. */
-export function PlanPickerModal({ title, plans, currentPlanId, inCart, onClose, onAdd, onRemove }) {
+export function PlanPickerModal({ title, plans: allPlans, currentPlanId, inCart, onClose, onAdd, onRemove }) {
+  const plans = usablePlans(allPlans);
   const [pick, setPick] = useState(currentPlanId || getDefaultPlan(plans)?.id || null);
   const chosen = plans.find((p) => p.id === pick);
   return (
@@ -100,7 +98,7 @@ export function PlanPickerModal({ title, plans, currentPlanId, inCart, onClose, 
       </>}
     >
       <p className="mb-3">Content is unlocked for the time you choose.</p>
-      {plans.length ? <PlanCards plans={plans} value={pick} onPick={(p) => setPick(p.id)} /> : <p className="text-sm text-slate-500">No plans are set for this item yet.</p>}
+      {plans.length ? <PlanCards plans={plans} value={pick} onPick={(p) => setPick(p.id)} /> : <p className="text-sm text-slate-500">{(allPlans || []).length ? "This item isn't for sale in your country yet." : "No plans are set for this item yet."}</p>}
     </Modal>
   );
 }
@@ -122,7 +120,7 @@ export function SelectionCart({ items, total, onRemove, onClear, onCheckout }) {
         </button>
         <button onClick={() => setOpen(true)} className="min-w-0 flex-1 text-left">
           <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{n} item{n === 1 ? "" : "s"} · view cart</p>
-          <p className="text-lg font-extrabold text-gray-900 leading-tight">{money(total)}</p>
+          <p className="text-lg font-extrabold text-gray-900 leading-tight">{showPrice(total)}</p>
         </button>
         <button onClick={onCheckout} className="btn-mini primary shrink-0 !px-4 !py-2.5">Checkout</button>
       </div>
@@ -148,7 +146,7 @@ export function SelectionCart({ items, total, onRemove, onClear, onCheckout }) {
                     {i.sub && <p className="text-xs text-slate-400">{i.sub}</p>}
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="text-sm font-extrabold text-gray-900">{money(i.price)}</p>
+                    <p className="text-sm font-extrabold text-gray-900">{showPrice(i.price)}</p>
                     <button onClick={() => { onRemove(i.key); if (n === 1) setOpen(false); }} className="text-[11px] font-bold text-slate-400 hover:text-red-600">Remove</button>
                   </div>
                 </div>
@@ -157,7 +155,7 @@ export function SelectionCart({ items, total, onRemove, onClear, onCheckout }) {
             <div className="border-t border-slate-100 px-6 py-5">
               <div className="flex justify-between text-sm mb-4">
                 <span className="text-slate-500 font-semibold">Subtotal</span>
-                <span className="font-extrabold text-gray-900 text-lg">{money(total)}</span>
+                <span className="font-extrabold text-gray-900 text-lg">{showPrice(total)}</span>
               </div>
               <button className="btn-primary !w-full" onClick={() => { setOpen(false); onCheckout(); }}>Checkout</button>
               <button className="w-full text-center text-xs font-bold text-slate-400 hover:text-red-600 mt-3" onClick={() => { onClear(); setOpen(false); }}>Clear selection</button>
@@ -184,11 +182,57 @@ export function PayMethods({ methods, selected, onSelect, group = "pay" }) {
             {m.logo && <img src={m.logo} alt="" className="w-9 h-9 rounded-lg object-contain border border-slate-100 bg-white shrink-0" />}
             <span className="min-w-0">
               <span className="block font-extrabold text-sm text-gray-900">{m.name}</span>
-              <span className="block text-xs text-slate-400">{m.type === "Automatic" ? "Instant payment" : m.type === "Manual" ? "Transfer + screenshot" : m.type}</span>
+              <span className="block text-xs text-slate-400">{m.type === "Automatic" ? "Instant payment" : m.bankDetails ? "Bank transfer + receipt" : m.type === "Manual" ? "Transfer + screenshot" : m.type}</span>
             </span>
           </label>
         );
       })}
+    </div>
+  );
+}
+
+/** The bank account of a "Bank transfer" method, with copy buttons (method.bankDetails from the backend). */
+const BANK_ROWS = [
+  ["bankName", "Bank"],
+  ["accountName", "Account holder"],
+  ["accountNumber", "Account number"],
+  ["iban", "IBAN"],
+  ["swift", "SWIFT / BIC"],
+  ["bankAddress", "Bank address"],
+];
+export function BankDetails({ method, amount, shown }) {
+  const [copied, setCopied] = useState("");
+  const d = method?.bankDetails;
+  if (!d) return null;
+  const copy = (k, v) => {
+    try { navigator.clipboard?.writeText(v); } catch { /* clipboard off */ }
+    setCopied(k);
+    setTimeout(() => setCopied((c) => (c === k ? "" : c)), 1500);
+  };
+  const rows = BANK_ROWS.filter(([k]) => d[k]);
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-3 mb-3">
+      <p className="text-xs font-extrabold text-slate-400 uppercase tracking-wider mb-2">Transfer to this account</p>
+      {amount && (
+        <div className="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100">
+          <span className="text-xs text-slate-500">Amount to send</span>
+          <span className="flex items-center gap-2">
+            <b className="text-sm text-gray-900">{amount}</b>
+            {shown && shown !== amount && <span className="text-[11px] text-slate-400">≈ {shown}</span>}
+            <button type="button" className="text-[11px] font-bold text-one hover:underline" onClick={() => copy("amount", amount)}>{copied === "amount" ? "Copied ✓" : "Copy"}</button>
+          </span>
+        </div>
+      )}
+      {rows.map(([k, label]) => (
+        <div key={k} className="flex items-start justify-between gap-3 py-1.5 border-b border-slate-100 last:border-0">
+          <span className="text-xs text-slate-500 shrink-0">{label}</span>
+          <span className="flex items-center gap-2 min-w-0">
+            <b className="text-sm text-gray-900 break-all text-right font-mono">{d[k]}</b>
+            <button type="button" className="text-[11px] font-bold text-one hover:underline shrink-0" onClick={() => copy(k, d[k])}>{copied === k ? "Copied ✓" : "Copy"}</button>
+          </span>
+        </div>
+      ))}
+      {d.note && <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-2.5 py-2 mt-2">{d.note}</p>}
     </div>
   );
 }
@@ -296,7 +340,7 @@ export const courseItem = (course, plan) => ({
   courseName: course.name,
   planId: plan?.id || null,
   planLabel: plan?.durationLabel || "",
-  price: plan ? parseFloat(plan.totalPriceEgp) : 0,
+  price: planAmount(plan),
 });
 
 /** Grid of course cards with plan picker + cart. Selection state lives in the page. */
@@ -325,7 +369,7 @@ export function CourseCatalog({ courses, selected, setSelected }) {
     <>
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {courses.map((course) => {
-          const plans = course.pricePlans || [];
+          const plans = usablePlans(course.pricePlans);
           const inCart = selected.find((c) => c.courseId === course.id);
           const owned = course.isPurchased;
           const shown = inCart ? plans.find((p) => p.id === inCart.planId) : getDefaultPlan(plans);
@@ -351,26 +395,26 @@ export function CourseCatalog({ courses, selected, setSelected }) {
                     <p className="text-2xl font-extrabold text-green-600">Owned</p>
                   ) : shown ? (
                     <p className="text-2xl font-extrabold text-gray-900">
-                      {money(shown.totalPriceEgp)}
-                      {shown.hasDiscount && shown.priceEgp && <span className="ml-2 text-sm font-semibold text-slate-400 line-through">{money(shown.priceEgp)}</span>}
+                      {showPrice(planAmount(shown))}
+                      {shown.hasDiscount && planAmount(shown, "list") > planAmount(shown) && <span className="ml-2 text-sm font-semibold text-slate-400 line-through">{showPrice(planAmount(shown, "list"))}</span>}
                     </p>
                   ) : (
                     <p className="text-2xl font-extrabold text-gray-900">N/A</p>
                   )}
                 </div>
                 {!owned && plans.length > 1 && from != null && (
-                  <p className="text-xs text-slate-400 text-right shrink-0">from <b className="text-slate-600">{money(from)}</b><br />{plans.length} plans</p>
+                  <p className="text-xs text-slate-400 text-right shrink-0">from <b className="text-slate-600">{showPrice(from)}</b><br />{plans.length} plans</p>
                 )}
               </div>
               <div className="flex flex-col gap-2 mt-auto">
                 {owned ? (
                   <button className="btn-primary" disabled style={{ opacity: 0.55 }}>Owned ✓</button>
                 ) : !plans.length ? (
-                  <button className="btn-primary" disabled style={{ opacity: 0.55 }}>No price plans yet</button>
+                  <button className="btn-primary" disabled style={{ opacity: 0.55 }}>{course.pricePlans?.length ? "Not for sale in your country yet" : "No price plans yet"}</button>
                 ) : inCart ? (
                   <button className="btn-primary" onClick={() => setPicking(course)}>In cart ✓ · {inCart.planLabel || "change plan"}</button>
                 ) : (
-                  <button className="btn-primary" onClick={() => setPicking(course)}><Icon name="store" size={16} /> Buy course · from {money(from)}</button>
+                  <button className="btn-primary" onClick={() => setPicking(course)}><Icon name="store" size={16} /> Buy course · from {showPrice(from)}</button>
                 )}
                 <button className="btn-light" onClick={() => navigate(`/user/courses/${course.id}`)}><span>{owned ? "Open course" : "Chapters & lessons"}</span></button>
               </div>

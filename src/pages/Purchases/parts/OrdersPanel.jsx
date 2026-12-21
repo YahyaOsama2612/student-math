@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import useGet from "@/hooks/useGet";
 import { Kpi } from "@/components/portal/ui";
-import { ErrorCard, KIND_LABEL, OrderPill, fmtDate, kindClass, egp as money } from "./shop"; // payments are recorded in EGP
+import { ErrorCard, KIND_LABEL, OrderPill, fmtDate, kindClass, money } from "./shop"; // totals: EGP → the student's currency
+import { paid as paidIn } from "@/lib/currency"; // one payment: in the currency it was paid in
 
 /* Order history (GET /api/user/enrollment/my-purchases) — one row per payment, with its status.
    Used by "My purchases → Orders" and by /user/pendingpurchases. `names` maps a content id to its name. */
@@ -98,7 +99,7 @@ export default function OrdersPanel({ names = {}, initialStatus = "all" }) {
                       {p.pricePlan?.label && <p className="text-xs text-slate-400">{p.pricePlan.label}</p>}
                     </td>
                     <td>
-                      <p className="font-extrabold text-slate-900 whitespace-nowrap">{money(p.payment?.amount)}</p>
+                      <p className="font-extrabold text-slate-900 whitespace-nowrap">{paidIn(p.payment?.amount, p.payment?.currency, p.payment?.currencyAmount)}</p>
                       <p className="sm:hidden text-[11px] text-slate-500 mt-1">{p.payment?.method || "—"}</p>
                     </td>
                     <td className="hidden sm:table-cell"><p className="font-semibold text-slate-800">{p.payment?.method || "—"}</p></td>

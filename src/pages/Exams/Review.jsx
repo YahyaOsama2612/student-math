@@ -9,7 +9,7 @@ import Errorpage from "@/components/Errorpage";
 import ParallelQuestions from "./ParallelQuestions";
 import DiagnosticReviewDashboard from "@/components/DiagnosticReview/DiagnosticReviewDashboard";
 import { ShoppingCart, BarChart3, Lightbulb } from "lucide-react";
-import { money } from "@/lib/currency";
+import { price, planAmount, getDefaultPlan } from "@/lib/currency";
 import {
   ArrowRight,
   Check,
@@ -647,7 +647,7 @@ const formatReportDate = (value) =>
     year: "numeric",
   });
 
-const formatMoney = (value) => money(value); // lesson prices in the student's currency
+const formatMoney = (value) => price(value); // lesson prices: EGP in Egypt, USD (in their currency) abroad
 
 // Recommendation recap — mirrors DiagnosticReviewDashboard's Recommendations
 // (grouped by chapter, per-lesson price, select all / clear all, sticky
@@ -1312,9 +1312,7 @@ const ExamResultReview = ({ result, examId, recommendedLessonsToStudy = [] }) =>
         const apiLesson = details?.lessons?.find(
           (item) => item.id === lesson.lessonId,
         );
-        const plan =
-          apiLesson?.pricePlans?.find((item) => item.isDefault) ||
-          apiLesson?.pricePlans?.[0];
+        const plan = getDefaultPlan(apiLesson?.pricePlans); // abroad: only plans with a USD price
 
         return {
           id: lesson.lessonId,
@@ -1327,7 +1325,7 @@ const ExamResultReview = ({ result, examId, recommendedLessonsToStudy = [] }) =>
             details?.name ||
             "Recommended chapter",
           course: lesson.course?.name,
-          price: Number(plan?.totalPriceEgp || plan?.priceEgp || 0),
+          price: planAmount(plan),
           planId: plan?.id,
           planLabel: plan?.durationLabel || "",
           priceLoaded: Boolean(apiLesson),

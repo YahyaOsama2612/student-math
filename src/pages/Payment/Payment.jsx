@@ -5,7 +5,8 @@ import usePost from "@/hooks/usePost";
 import { toast } from "react-hot-toast";
 import Icon from "@/components/portal/Icon";
 import { Modal, Page, PageHead } from "@/components/portal/ui";
-import { CourseCatalog, ErrorCard, PayMethods, PromoBox, ReceiptUpload, SkelGrid, WALLET_METHOD, WalletOption, money, egp } from "./storeParts";
+import { BankDetails, CourseCatalog, ErrorCard, PayMethods, PromoBox, ReceiptUpload, SkelGrid, WALLET_METHOD, WalletOption, money, egp, transferAmount } from "./storeParts";
+import { isAbroad, paid, pkgAmount, pkgUsable, price as showPrice } from "@/lib/currency";
 import { useCurrency } from "@/context/CurrencyContext";
 import { useStudentData } from "@/context/StudentData";
 
@@ -35,6 +36,8 @@ const statusPill = (status) =>
 
 const Payment = () => {
   const { code } = useCurrency(); // currency the prices are shown in
+  // abroad: packages at their USD price (in the student's currency), bank transfer only — no wallet
+  const abroad = isAbroad();
   const navigate = useNavigate();
   const [activeMainTab, setActiveMainTab] = useState("courses"); // courses | packages | history
   const [historySubTab, setHistorySubTab] = useState("pending-courses"); // pending-courses | completed-courses | rejected-courses | packages-history
@@ -123,8 +126,8 @@ const Payment = () => {
 
   const basePackagePrice =
     (checkoutMode === "upgrade"
-      ? Number(selectedPackage?.answersPrice)
-      : Number(selectedPackage?.price) + (includeAnswersAddon ? Number(selectedPackage?.answersPrice) || 0 : 0)) || 0;
+      ? pkgAmount(selectedPackage, true)
+      : pkgAmount(selectedPackage) + (includeAnswersAddon ? pkgAmount(selectedPackage, true) : 0)) || 0;
   const discountedPackagePrice = appliedPromo
     ? basePackagePrice - (basePackagePrice * appliedPromo.discountAmount) / 100
     : basePackagePrice;
@@ -157,7 +160,7 @@ const Payment = () => {
     const endpoint = isAutomatic ? "/api/user/payment/package-buy/automatic" : "/api/user/payment/package-buy";
 
     const isUpgrade = checkoutMode === "upgrade";
-    const upgradeAmount = Number(selectedPackage?.answersPrice) || 0;
+    const upgradeAmount = pkgAmount(selectedPackage, true);
 
     if (isUpgrade && upgradeAmount <= 0) {
       return toast.error("This package has no answers plan price set.");
@@ -290,8 +293,10 @@ const Payment = () => {
     const st = packageStatusById.get(pkg.id);
     const isOwned = st?.owned;
     const canUpgrade = st?.canUpgrade;
-    const price = Number(pkg.price) || 0;
-    const addon = pkg.hasAnswers && Number(pkg.answersPrice) > 0;
+    const price = pkgAmount(pkg);                 // EGP in Egypt, USD abroad
+    const addonPrice = pkgAmount(pkg, true);
+    const addon = pkg.hasAnswers && addonPrice > 0;
+    const forSale = pkgUsable(pkg);               // abroad: needs a USD price
     const n = Number(pkg.number) || 0;
     return (
       <section key={pkg.id} className="card p-6 flex flex-col gap-3">
@@ -304,17 +309,19 @@ const Payment = () => {
         </p>
         <h4 className="text-xl font-extrabold text-gray-900 -mt-1">{pkg.name}</h4>
         <div>
-          <p className="text-3xl font-extrabold text-gray-900">{money(price)}</p>
-          {n > 0 && <p className="text-xs text-slate-400">{money(price / n)} / {k.one}</p>}
+          {forSale ? <>
+            <p className="text-3xl font-extrabold text-gray-900">{showPrice(price)}</p>
+            {n > 0 && <p className="text-xs text-slate-400">{showPrice(price / n)} / {k.one}</p>}
+          </> : <p className="text-lg font-extrabold text-slate-400">Not for sale in your country yet</p>}
         </div>
         <ul className="text-sm text-slate-600 space-y-1.5 flex-1">
           {n > 0 && <li className="flex gap-2"><span className="text-green-600 mt-0.5"><Icon name="check" size={14} /></span>{n} {k.unit}{pkg.course?.name ? ` for ${pkg.course.name}` : ""}</li>}
           {Number(pkg.duration) > 0 && <li className="flex gap-2"><span className="text-green-600 mt-0.5"><Icon name="check" size={14} /></span>Valid for {pkg.duration} days</li>}
           {pkg.category?.name && <li className="flex gap-2"><span className="text-green-600 mt-0.5"><Icon name="check" size={14} /></span>{pkg.category.name}</li>}
         </ul>
-        {addon && (
+        {forSale && addon && (
           <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3">
-            <p className="text-xs font-extrabold text-blue-700">Answers review add-on · +{money(pkg.answersPrice)}</p>
+            <p className="text-xs font-extrabold text-blue-700">Answers review add-on · +{showPrice(addonPrice)}</p>
             <p className="text-[11px] text-slate-500 mt-0.5">Purchase this add-on first, then you can upgrade your package with answers anytime.</p>
           </div>
         )}
@@ -325,13 +332,15 @@ const Payment = () => {
           </div>
         ) : isOwned ? (
           <button className="btn-primary" disabled style={{ opacity: 0.55 }}>Owned ✓</button>
+        ) : !forSale ? (
+          <button className="btn-primary" disabled style={{ opacity: 0.55 }}>Not for sale in your country yet</button>
         ) : addon ? (
           <div className="grid grid-cols-2 gap-2">
-            <button className="btn-mini primary" onClick={() => openCheckout(pkg)}>Buy · {money(price)}</button>
-            <button className="btn-mini" onClick={() => openCheckout(pkg, { addon: true })}>With answers · {money(price + Number(pkg.answersPrice))}</button>
+            <button className="btn-mini primary" onClick={() => openCheckout(pkg)}>Buy · {showPrice(price)}</button>
+            <button className="btn-mini" onClick={() => openCheckout(pkg, { addon: true })}>With answers · {showPrice(price + addonPrice)}</button>
           </div>
         ) : (
-          <button className="btn-primary" onClick={() => openCheckout(pkg)}><Icon name="store" size={16} /> Buy package · {money(price)}</button>
+          <button className="btn-primary" onClick={() => openCheckout(pkg)}><Icon name="store" size={16} /> Buy package · {showPrice(price)}</button>
         )}
       </section>
     );
@@ -357,7 +366,7 @@ const Payment = () => {
       <div className="grid grid-cols-2 gap-3 text-sm border-t border-slate-100 pt-3">
         <div>
           <p className="text-[11px] font-bold text-slate-400 uppercase">Paid</p>
-          <p className="font-extrabold text-gray-900">{egp(purchase.payment?.amount || 0)}</p>
+          <p className="font-extrabold text-gray-900">{paid(purchase.payment?.amount || 0, purchase.payment?.currency, purchase.payment?.currencyAmount)}</p>
           <p className="text-xs text-slate-500">via {purchase.payment?.method || "Unknown"}</p>
         </div>
         <div>
@@ -487,7 +496,7 @@ const Payment = () => {
                         return (
                           <tr key={row.id}>
                             <td className="font-bold text-gray-900">{row.package?.name}</td>
-                            <td className="font-bold whitespace-nowrap">{egp(row.amount)}</td>
+                            <td className="font-bold whitespace-nowrap">{paid(row.amount, row.currency, row.currencyAmount)}</td>
                             <td>{statusPill(row.status)}</td>
                             <td>{row.includedAnswers ? <span className="pill bg-blue-100 text-blue-700">INCLUDED</span> : <span className="pill bg-slate-100 text-slate-500">NONE</span>}</td>
                             <td className="text-slate-500 whitespace-nowrap">{fmtDate(row.createdAt)}</td>
@@ -543,10 +552,10 @@ const Payment = () => {
                 : selectedMethod?.id === WALLET_METHOD.id
                   ? `Pay from wallet · ${money(discountedPackagePrice)}`
                   : selectedMethod?.type === "Automatic"
-                  ? `Pay ${money(discountedPackagePrice)}`
+                  ? `Pay ${showPrice(discountedPackagePrice)}`
                   : checkoutMode === "upgrade"
-                    ? `Confirm upgrade · ${money(discountedPackagePrice)}`
-                    : `Place order · ${money(discountedPackagePrice)}`}
+                    ? `Confirm upgrade · ${showPrice(discountedPackagePrice)}`
+                    : `Place order · ${showPrice(discountedPackagePrice)}`}
             </button>
           </>}
         >
@@ -558,20 +567,20 @@ const Payment = () => {
                 <p className="text-sm font-bold text-gray-900">{selectedPackage.name}</p>
                 <p className="text-xs text-slate-400">{checkoutMode === "upgrade" ? "Adding answers to your purchase" : "Package"}</p>
               </div>
-              <p className="text-sm font-extrabold text-gray-900 whitespace-nowrap">{money(checkoutMode === "upgrade" ? selectedPackage.answersPrice : selectedPackage.price)}</p>
+              <p className="text-sm font-extrabold text-gray-900 whitespace-nowrap">{showPrice(pkgAmount(selectedPackage, checkoutMode === "upgrade"))}</p>
             </div>
             {checkoutMode !== "upgrade" && includeAnswersAddon && (
               <div className="flex items-start gap-3 py-3">
                 <span className="kind-pill kind-questions">Add-on</span>
                 <p className="flex-1 text-sm font-bold text-gray-900">Answers review add-on</p>
-                <p className="text-sm font-extrabold text-gray-900 whitespace-nowrap">+{money(selectedPackage.answersPrice)}</p>
+                <p className="text-sm font-extrabold text-gray-900 whitespace-nowrap">+{showPrice(pkgAmount(selectedPackage, true))}</p>
               </div>
             )}
           </div>
 
           <p className="text-xs font-extrabold text-slate-400 uppercase tracking-wider mb-2">Payment method</p>
           {/* the wallet pays new packages; the answers upgrade keeps the transfer / online methods */}
-          {checkoutMode === "buy" && (
+          {checkoutMode === "buy" && !abroad && (
             <WalletOption balance={walletBalance} price={discountedPackagePrice} selected={selectedMethod} onSelect={setSelectedMethod}
               onTopUp={() => navigate("/user/wallet", { state: { openRecharge: true } })} group="pkg-pay" />
           )}
@@ -586,17 +595,18 @@ const Payment = () => {
 
           {selectedMethod?.type === "Manual" && (
             <div className="bg-slate-50 rounded-xl p-4 mb-4">
+              <BankDetails method={selectedMethod} amount={transferAmount(discountedPackagePrice, selectedMethod)} shown={showPrice(discountedPackagePrice)} />
               <p className="text-sm text-slate-600 mb-3">
-                Transfer <b>{egp(discountedPackagePrice)}</b> with <b>{selectedMethod.name}</b>{code !== "EGP" && " (transfers are sent in Egyptian pounds)"}, then upload the screenshot below.
-                {checkoutMode !== "upgrade" && includeAnswersAddon && <span className="block text-xs text-blue-700 font-semibold mt-1">Includes the answers review add-on (+{money(selectedPackage.answersPrice)})</span>}
+                Transfer <b>{transferAmount(discountedPackagePrice, selectedMethod)}</b> with <b>{selectedMethod.name}</b>, then upload the screenshot below.
+                {checkoutMode !== "upgrade" && includeAnswersAddon && <span className="block text-xs text-blue-700 font-semibold mt-1">Includes the answers review add-on (+{showPrice(pkgAmount(selectedPackage, true))})</span>}
               </p>
               <ReceiptUpload value={receiptImg} fileName={receiptName} methodName={selectedMethod.name} onPick={handleFileChange} onRemove={() => { setReceiptImg(""); setReceiptName(""); }} />
             </div>
           )}
           {selectedMethod?.type === "Automatic" && (
             <p className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 mb-4">
-              Instant activation — you'll be redirected to a secure payment page to pay <b>{money(discountedPackagePrice)}</b>.
-              {checkoutMode !== "upgrade" && includeAnswersAddon && <span className="block mt-1">Includes the answers review add-on (+{money(selectedPackage.answersPrice)}).</span>}
+              Instant activation — you'll be redirected to a secure payment page to pay <b>{showPrice(discountedPackagePrice)}</b>.
+              {checkoutMode !== "upgrade" && includeAnswersAddon && <span className="block mt-1">Includes the answers review add-on (+{showPrice(pkgAmount(selectedPackage, true))}).</span>}
             </p>
           )}
 
@@ -616,11 +626,11 @@ const Payment = () => {
           )}
 
           <div className="space-y-2 text-sm border-t border-slate-100 pt-3">
-            <div className="flex justify-between"><span className="text-slate-500">Subtotal</span><span className="font-bold text-gray-900">{money(basePackagePrice)}</span></div>
+            <div className="flex justify-between"><span className="text-slate-500">Subtotal</span><span className="font-bold text-gray-900">{showPrice(basePackagePrice)}</span></div>
             {appliedPromo && (
-              <div className="flex justify-between"><span className="text-slate-500">Discount ({appliedPromo.code})</span><span className="font-bold text-green-700">− {money(basePackagePrice - discountedPackagePrice)}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Discount ({appliedPromo.code})</span><span className="font-bold text-green-700">− {showPrice(basePackagePrice - discountedPackagePrice)}</span></div>
             )}
-            <div className="flex justify-between items-baseline"><span className="font-extrabold text-gray-900">Total</span><span className="font-extrabold text-xl text-gray-900">{money(discountedPackagePrice)}</span></div>
+            <div className="flex justify-between items-baseline"><span className="font-extrabold text-gray-900">Total</span><span className="font-extrabold text-xl text-gray-900">{showPrice(discountedPackagePrice)}</span></div>
           </div>
         </Modal>
       )}

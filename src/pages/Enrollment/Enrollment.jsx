@@ -6,7 +6,7 @@ import usePost from "../../hooks/usePost";
 import Icon from "@/components/portal/Icon";
 import { useStudentData } from "@/context/StudentData";
 import { EmptyCard, Page, PageHead } from "@/components/portal/ui";
-import { ErrorCard, KIND_LABEL, PayMethods, PromoBox, ReceiptUpload, WALLET_METHOD as WALLET, WalletOption, money, egp } from "@/pages/Payment/storeParts";
+import { ErrorCard, KIND_LABEL, PayMethods, PromoBox, ReceiptUpload, WALLET_METHOD as WALLET, WalletOption, BankDetails, money, egp, price, isAbroad, transferAmount } from "@/pages/Payment/storeParts";
 import { useCurrency } from "@/context/CurrencyContext";
 
 /* Checkout (MathPortal design: renderCheckout) for the courses / chapters / lessons picked in the Store.
@@ -16,6 +16,8 @@ const KIND_OF_KEY = { courses: "course", chapters: "chapter", lessons: "lesson",
 
 const Enrollment = () => {
   const { code } = useCurrency(); // currency the prices are shown in
+  // abroad: the USD price (in their currency), bank transfer only — no wallet (the server sends only those methods)
+  const abroad = isAbroad();
   const navigate = useNavigate();
   const { state } = useLocation();
 
@@ -194,7 +196,7 @@ const Enrollment = () => {
                 ? <>{money(discountedPrice)} was taken from your wallet. New balance: <b>{money(balance)}</b>.</>
                 : <>Your {selectedMethod?.name} request was sent. Your items unlock once the payment is confirmed.</>}
             </p>
-            {!paidNow && <p className="text-lg font-extrabold text-gray-900 mt-3">{money(discountedPrice)}</p>}
+            {!paidNow && <p className="text-lg font-extrabold text-gray-900 mt-3">{price(discountedPrice)}</p>}
             <p className="text-xs text-slate-400 mt-4">{paidNow ? "Taking you to your wallet…" : "Taking you home…"}</p>
           </section>
         </div>
@@ -205,7 +207,7 @@ const Enrollment = () => {
   return (
     <Page wide>
       <div className="max-w-6xl mx-auto">
-        <PageHead title="Checkout" text={`Prices in ${code}. Choose one of the payment methods MathsHouse has enabled.`}>
+        <PageHead title="Checkout" text={abroad ? `Prices in ${code}. Outside Egypt you pay by bank transfer.` : `Prices in ${code}. Choose one of the payment methods MathsHouse has enabled.`}>
           <button className="btn-ghost" onClick={() => navigate(-1)}>← Continue shopping</button>
         </PageHead>
 
@@ -222,13 +224,13 @@ const Enrollment = () => {
                       <p className="text-sm font-bold text-gray-900">{item.courseName || item.chapterName || item.lessonName || item.name}</p>
                       {item.planLabel && <p className="text-xs text-slate-400">Access plan: {item.planLabel}</p>}
                     </div>
-                    <p className="text-sm font-extrabold text-gray-900 whitespace-nowrap">{money(item.price)}</p>
+                    <p className="text-sm font-extrabold text-gray-900 whitespace-nowrap">{price(item.price)}</p>
                   </div>
                 )) : (
                   <div className="flex items-start gap-3 py-3">
                     <span className={`kind-pill kind-${kind === "package" ? "sessions" : kind}`}>{KIND_LABEL[kind]}</span>
                     <p className="flex-1 text-sm font-bold text-gray-900">{itemToBuy.name || "Item Summary"}</p>
-                    <p className="text-sm font-extrabold text-gray-900 whitespace-nowrap">{money(itemToBuy.price)}</p>
+                    <p className="text-sm font-extrabold text-gray-900 whitespace-nowrap">{price(itemToBuy.price)}</p>
                   </div>
                 )}
               </div>
@@ -238,16 +240,19 @@ const Enrollment = () => {
             <section className="card p-6">
               <h3 className="font-extrabold text-gray-900 mb-4">2. Payment method</h3>
               {/* wallet first: it pays instantly from the balance */}
-              <WalletOption balance={balance} price={discountedPrice} selected={selectedMethod} onSelect={setSelectedMethod}
-                onTopUp={() => navigate("/user/wallet", { state: { openRecharge: true } })} group="enroll-pay" />
+              {!abroad && (
+                <WalletOption balance={balance} price={discountedPrice} selected={selectedMethod} onSelect={setSelectedMethod}
+                  onTopUp={() => navigate("/user/wallet", { state: { openRecharge: true } })} group="enroll-pay" />
+              )}
               {loading || (!data && !error) ? <div className="skel h-24"></div> : error ? <ErrorCard text="Could not load the payment methods." /> : (
                 <PayMethods methods={paymentMethods} selected={selectedMethod} onSelect={setSelectedMethod} group="enroll-pay" />
               )}
 
               {selectedMethod?.type === "Manual" && (
                 <div className="mt-4 bg-slate-50 rounded-xl p-4">
+                  <BankDetails method={selectedMethod} amount={transferAmount(discountedPrice, selectedMethod)} shown={price(discountedPrice)} />
                   <p className="text-sm text-slate-600 mb-3">
-                    Send <b>{egp(discountedPrice)}</b> with <b>{selectedMethod.name}</b>{code !== "EGP" && " (transfers are sent in Egyptian pounds)"}, then upload the screenshot of the transfer. The admin approves the payment and your items unlock.
+                    Send <b>{transferAmount(discountedPrice, selectedMethod)}</b> with <b>{selectedMethod.name}</b>, then upload the screenshot of the transfer. The admin approves the payment and your items unlock.
                   </p>
                   <p className="text-xs font-bold text-slate-500 mb-1">Payment screenshot <span className="text-red-500">*</span></p>
                   <ReceiptUpload
@@ -286,18 +291,18 @@ const Enrollment = () => {
                 onRemove={handleRemovePromo}
               />
               <div className="space-y-2 text-sm">
-                <div className="flex justify-between"><span className="text-slate-500">Subtotal ({count} item{count === 1 ? "" : "s"})</span><span className="font-bold">{money(originalPrice)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">Subtotal ({count} item{count === 1 ? "" : "s"})</span><span className="font-bold">{price(originalPrice)}</span></div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Discount{appliedPromo ? ` (${appliedPromo.discountAmount}%)` : ""}</span>
-                  <span className={`font-bold ${appliedPromo ? "text-green-700" : ""}`}>{appliedPromo ? `− ${money(originalPrice - discountedPrice)}` : money(0)}</span>
+                  <span className={`font-bold ${appliedPromo ? "text-green-700" : ""}`}>{appliedPromo ? `− ${price(originalPrice - discountedPrice)}` : price(0)}</span>
                 </div>
                 <div className="flex justify-between items-baseline border-t border-slate-100 pt-3 mt-3">
                   <span className="font-extrabold text-gray-900">Total</span>
-                  <span className="font-extrabold text-2xl text-gray-900">{money(discountedPrice)}</span>
+                  <span className="font-extrabold text-2xl text-gray-900">{price(discountedPrice)}</span>
                 </div>
               </div>
               <button className="btn-primary mt-5" onClick={handlePayment} disabled={submitting} style={submitting ? { opacity: 0.6 } : undefined}>
-                {submitting ? "Processing…" : <><Icon name="wallet" size={18} /> Place order · {money(discountedPrice)}</>}
+                {submitting ? "Processing…" : <><Icon name="wallet" size={18} /> Place order · {price(discountedPrice)}</>}
               </button>
             </section>
           </aside>

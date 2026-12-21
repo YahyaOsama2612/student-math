@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getToken } from "../utils/auth";
+import { countryCode, getCurrent } from "../lib/currency";
 // Backend URL: set VITE_API_URL in .env.development / .env.production
 export const API_URL = import.meta.env.VITE_API_URL || "https://bcknd.mathshouse.net";
 
@@ -12,6 +13,10 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  // where the student is (device time zone) and the currency they see prices in: the backend charges
+  // the EGP price in Egypt and the USD price (in this currency, bank transfer only) everywhere else
+  config.headers["X-Country"] = countryCode();
+  config.headers["X-Currency"] = getCurrent();
   return config;
 });
 

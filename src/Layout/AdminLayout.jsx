@@ -6,7 +6,7 @@ import { StudentDataProvider, useStudentData } from "../context/StudentData";
 import RequiredRating from "../components/RequiredRating";
 import { CoachToasts, useCoach } from "../components/Coach";
 import { COACH_KIND } from "../lib/coach";
-import { CurrencyProvider, useCurrency } from "../context/CurrencyContext";
+import { CurrencyProvider } from "../context/CurrencyContext";
 import { egp, money } from "../lib/currency";
 import { initials, relDay, fmtTime, timeAgo } from "../lib/portal";
 import Icon from "../components/portal/Icon";
@@ -163,7 +163,6 @@ function AccountMenu({ name, sub, onSwitchBack, impersonated }) {
             {profile?.email && <p className="text-[11px] text-slate-400 truncate">{profile.email}</p>}
           </div>
           <button role="menuitem" onClick={() => go("/user/wallet")} title={egp(wallet)}><Icon name="wallet" size={17} /> Wallet · <b>{money(wallet)}</b></button>
-          <CurrencyPicker />
           <button role="menuitem" onClick={() => go("/user/mypurchases")}><Icon name="purchases" size={17} /> My purchases</button>
           <button role="menuitem" onClick={() => go("/user/reports/quizzes")}><Icon name="reports" size={17} /> My reports</button>
           <button role="menuitem" onClick={() => go("/user/availability-plans")}><Icon name="plans" size={17} /> Study plans</button>
@@ -383,47 +382,6 @@ function Shell() {
     </div>
   );
 }
-
-/** Currency of the prices: automatic (from where the student is) or one admin set up. */
-function CurrencyPicker() {
-  const { code, list, pick, choose, detected } = useCurrency();
-  const [open, setOpen] = useState(false);
-  if (list.length < 2) return null;
-  const auto = pick ? chooseLabel(list, detected) : code;
-  const opts = [
-    { value: "", badge: <Icon name="globe" size={15} />, title: "Automatic", sub: `Where you are · ${auto}` },
-    ...list.map((c) => ({ value: c.code, badge: c.symbol || c.code.slice(0, 1), title: c.code, sub: c.name })),
-  ];
-  return (
-    <div className={`s-cur ${open ? "open" : ""}`}>
-      <button type="button" role="menuitem" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Prices in ${code}. Change currency`}>
-        <Icon name="store" size={17} />
-        <span className="flex-1">Prices in</span>
-        <span className="s-cur-pill">{code}</span>
-        <Icon name="chevron" size={15} className="s-cur-chev" />
-      </button>
-      {open && (
-        <div className="s-cur-list" role="listbox" aria-label="Currency for prices">
-          {opts.map((o) => {
-            const on = o.value === pick;
-            return (
-              <button key={o.value || "auto"} type="button" role="option" aria-selected={on} className={`s-cur-opt ${on ? "on" : ""}`}
-                onClick={() => { choose(o.value); setOpen(false); }}>
-                <span className="s-cur-badge">{o.badge}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block leading-tight">{o.title}</span>
-                  <span className="s-cur-sub">{o.sub}</span>
-                </span>
-                {on && <Icon name="check" size={15} className="text-one" />}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-const chooseLabel = (list, detected) => (detected?.currency && list.some((c) => c.code === detected.currency) ? detected.currency : "USD");
 
 const AdminLayout = () => (
   <StudentDataProvider>

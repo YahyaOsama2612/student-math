@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import useGet from "@/hooks/useGet";
 import Icon from "@/components/portal/Icon";
 import { Page } from "@/components/portal/ui";
-import { AccessPill, AccessTile, Crumbs, ErrorCard, PlanPickerModal, SelectionCart, getDefaultPlan, money } from "@/pages/Payment/storeParts";
+import { AccessPill, AccessTile, Crumbs, ErrorCard, PlanPickerModal, SelectionCart, getDefaultPlan, price, planAmount, usablePlans } from "@/pages/Payment/storeParts";
 
 /* One chapter in the Store (design: chapterView) — its lessons; buy single lessons with a plan each,
    they collect in the cart and go to /user/enrollment together. */
@@ -14,7 +14,7 @@ const lessonItem = (lesson, plan) => ({
   lessonName: lesson.name,
   planId: plan?.id || null,
   planLabel: plan?.durationLabel || "",
-  price: plan ? parseFloat(plan.totalPriceEgp) : 0,
+  price: planAmount(plan),
 });
 
 const OneChapter = () => {
@@ -43,8 +43,8 @@ const OneChapter = () => {
   const totalPrice = selectedLessons.reduce((sum, item) => sum + item.price, 0);
 
   // default plan of the whole chapter, shown in the header
-  const defaultPlan = chapterInfo?.pricePlans?.find((p) => p.isDefault) || chapterInfo?.pricePlans?.[0];
-  const chapterPrice = defaultPlan ? parseFloat(defaultPlan.totalPriceEgp) : 0;
+  const defaultPlan = getDefaultPlan(chapterInfo?.pricePlans);
+  const chapterPrice = planAmount(defaultPlan);
 
   const handleBuy = () => {
     if (selectedLessons.length === 0) return;
@@ -95,7 +95,7 @@ const OneChapter = () => {
             </div>
             <p className="text-xs font-bold text-slate-400 mt-1">
               {lessons.length} lesson{lessons.length === 1 ? "" : "s"}
-              {defaultPlan ? ` · Full chapter ${money(chapterPrice)}` : ""}
+              {defaultPlan ? ` · Full chapter ${price(chapterPrice)}` : ""}
             </p>
           </div>
         </section>
@@ -114,7 +114,8 @@ const OneChapter = () => {
             {lessons.map((lesson, index) => {
               const inCart = selectedLessons.find((l) => l.lessonId === lesson.id);
               const isUnlocked = lesson.isLocked === false;
-              const plans = lesson.pricePlans || [];
+              const plans = usablePlans(lesson.pricePlans);
+              const notHere = !plans.length && (lesson.pricePlans || []).length > 0; // priced, but not in USD (abroad)
               const currentPlan = inCart ? plans.find((p) => p.id === inCart.planId) : getDefaultPlan(plans);
               return (
                 <div key={lesson.id} className={`card p-4 flex flex-col md:flex-row md:items-center gap-4 ${inCart ? "ring-2 ring-[#7d0a0a]" : ""}`}>
@@ -124,15 +125,15 @@ const OneChapter = () => {
                       <p className="text-[11px] font-extrabold text-slate-400 uppercase">Lesson {index + 1}</p>
                       <p className="font-extrabold text-gray-900 truncate">{lesson.name}</p>
                       <p className={`text-xs ${isUnlocked ? "text-green-600 font-semibold" : "text-slate-400"}`}>
-                        {isUnlocked ? "Unlocked" : currentPlan ? currentPlan.durationLabel : "Included in chapter"}
+                        {isUnlocked ? "Unlocked" : currentPlan ? currentPlan.durationLabel : notHere ? "Not for sale in your country yet" : "Included in chapter"}
                       </p>
                     </div>
                   </div>
                   <div className="md:w-28 md:text-right">
                     {isUnlocked ? <AccessPill open /> : currentPlan ? (
                       <>
-                        <p className="font-extrabold text-gray-900">{money(currentPlan.totalPriceEgp)}</p>
-                        {currentPlan.hasDiscount && currentPlan.priceEgp && <p className="text-xs text-slate-400 line-through">{money(currentPlan.priceEgp)}</p>}
+                        <p className="font-extrabold text-gray-900">{price(planAmount(currentPlan))}</p>
+                        {currentPlan.hasDiscount && planAmount(currentPlan, "list") > planAmount(currentPlan) && <p className="text-xs text-slate-400 line-through">{price(planAmount(currentPlan, "list"))}</p>}
                       </>
                     ) : <p className="text-sm font-bold text-slate-400">—</p>}
                   </div>
@@ -140,7 +141,7 @@ const OneChapter = () => {
                     {isUnlocked ? (
                       <button className="btn-mini ok" disabled>Owned ✓</button>
                     ) : !plans.length ? (
-                      <button className="btn-mini" disabled style={{ opacity: 0.55 }}>Chapter only</button>
+                      <button className="btn-mini" disabled style={{ opacity: 0.55 }}>{notHere ? "Not available" : "Chapter only"}</button>
                     ) : (
                       <button className="btn-mini primary" onClick={() => setPicking(lesson)}>{inCart ? "In cart ✓" : "Buy lesson"}</button>
                     )}

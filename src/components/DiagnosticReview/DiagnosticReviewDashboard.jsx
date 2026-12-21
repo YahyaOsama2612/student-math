@@ -21,7 +21,7 @@ import {
   Zap,
 } from "lucide-react";
 import api from "@/api/api";
-import { money } from "@/lib/currency";
+import { price, planAmount, getDefaultPlan } from "@/lib/currency";
 
 const BRAND = "#8B1A1A";
 const KNOWN_CHAPTER_IDS = {
@@ -44,7 +44,7 @@ const formatSeconds = (seconds) => {
   return `${Math.floor(value / 60)}m ${Math.round(value % 60)}s`;
 };
 
-const formatMoney = (value) => money(value); // lesson prices in the student's currency
+const formatMoney = (value) => price(value); // lesson prices: EGP in Egypt, USD (in their currency) abroad
 
 const getAnswerText = (answer, options = []) => {
   if (answer === undefined || answer === null || answer === "")
@@ -951,9 +951,7 @@ const DiagnosticReviewDashboard = ({ data, attemptId, onCheckout }) => {
         )
           return [];
         return (details?.lessons || []).map((lesson) => {
-          const plan =
-            lesson.pricePlans?.find((item) => item.isDefault) ||
-            lesson.pricePlans?.[0];
+          const plan = getDefaultPlan(lesson.pricePlans); // abroad: only plans with a USD price
           return {
             id: lesson.id,
             lessonId: lesson.id,
@@ -961,7 +959,7 @@ const DiagnosticReviewDashboard = ({ data, attemptId, onCheckout }) => {
             name: lesson.name,
             chapter: chapterName || "Recommended chapter",
             lessons: 1,
-            price: Number(plan?.totalPriceEgp || plan?.priceEgp || 0),
+            price: planAmount(plan),
             planId: plan?.id,
             planLabel: plan?.durationLabel || "",
             description:

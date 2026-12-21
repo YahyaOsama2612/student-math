@@ -4,7 +4,8 @@ import useGet from "@/hooks/useGet";
 import Icon from "@/components/portal/Icon";
 import { Page, TeacherAvatar } from "@/components/portal/ui";
 import MaterialViewer from "./parts/MaterialViewer";
-import { Box, LoadingPage, MatRow, QuizRow, ideaVideo, money, useStartQuiz } from "./parts/LessonParts";
+import { Box, LoadingPage, MatRow, QuizRow, ideaVideo, useStartQuiz } from "./parts/LessonParts";
+import { price, planAmount, usablePlans } from "@/lib/currency";
 
 const Crumbs = ({ parts }) => (
   <nav className="flex flex-wrap items-center gap-1.5 text-sm">
@@ -46,8 +47,9 @@ const Lesson = () => {
   const quizzesList = rawQuizzes.length > 0 ? [...rawQuizzes].sort((a, b) => (a.quizOrder || 0) - (b.quizOrder || 0)) : [];
 
   // Default price plan of the lesson
-  const defaultPricePlan = prices.find((p) => p.isDefault) || prices[0];
-  const lessonPrice = defaultPricePlan ? parseFloat(defaultPricePlan.totalPriceEgp) : 0;
+  const buyable = usablePlans(prices); // abroad: only plans with a USD price
+  const defaultPricePlan = buyable.find((p) => p.isDefault) || buyable[0];
+  const lessonPrice = planAmount(defaultPricePlan);
 
   const handleEnroll = () => {
     if (!defaultPricePlan) return;
@@ -151,9 +153,9 @@ const Lesson = () => {
           </div>
           <div className="md:w-64 flex flex-col gap-2">
             {defaultPricePlan ? (
-              <p className="text-2xl font-extrabold text-gray-900 md:text-right">{money(lessonPrice)}</p>
+              <p className="text-2xl font-extrabold text-gray-900 md:text-right">{price(lessonPrice)}</p>
             ) : (
-              <p className="text-xs text-slate-500 md:text-right">No price is set for this lesson yet.</p>
+              <p className="text-xs text-slate-500 md:text-right">{prices.length ? "This lesson isn't for sale in your country yet." : "No price is set for this lesson yet."}</p>
             )}
             <button className="btn-mini primary w-full" onClick={handleEnroll} disabled={!defaultPricePlan} style={defaultPricePlan ? undefined : { opacity: 0.55 }}>
               <Icon name="wallet" size={16} /> Enroll now
