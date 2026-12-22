@@ -1,5 +1,6 @@
 import { TbMailCheck, TbChevronLeft } from "react-icons/tb";
 import { useLocation, useNavigate } from "react-router-dom";
+import MathBackdrop from "./MathBackdrop";
 
 const Message = () => {
   const location = useLocation();
@@ -8,8 +9,9 @@ const Message = () => {
   const email = location.state?.email;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
-      <div className="bg-white max-w-md w-full p-8 rounded-3xl shadow-sm border text-center">
+    <div className="min-h-screen flex items-center justify-center relative isolate bg-[#5a0707] p-6">
+      <MathBackdrop />
+      <div className="bg-white max-w-md w-full p-8 rounded-3xl shadow-2xl shadow-black/40 border border-[#ead196]/30 text-center relative">
 
         {/* Icon */}
         <div className="w-16 h-16 mx-auto flex items-center justify-center bg-one/10 rounded-2xl mb-6">

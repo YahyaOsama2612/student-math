@@ -1,5 +1,6 @@
 import { Toaster } from "react-hot-toast";
 import { useLocation, useNavigate } from "react-router-dom";
+import MathBackdrop from "./MathBackdrop";
 
 /* The "Bento" frame shared by the student Log in and Create account pages: the form card (left) and four
    feature cards (right). The "Log in / Create account" switch sits on top of the form.
@@ -38,7 +39,7 @@ export function BentoTiles({ tiles }) {
   return (
     <div className="bt-tiles" aria-hidden="true">
       {/* 1 · red: the main thing */}
-      <div className="bt-tile bt-rise" style={{ background: "#7d0a0a", color: "#fff", animationDelay: ".1s" }}>
+      <div className="bt-tile bt-rise bt-glass" style={{ color: "#fff", animationDelay: ".1s" }}>
         <div className="bt-head">
           <div className="bt-icon" style={{ background: "rgba(255,255,255,.14)" }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="6" width="14" height="12" rx="2" /><path d="M16 10l6-3v10l-6-3" /></svg>
@@ -162,6 +163,7 @@ export default function AuthShell({ active = "login", wide = false, children }) 
   return (
     <div className="lp" dir="ltr">
       <style>{AUTH_CSS}</style>
+      <MathBackdrop />
 
       {/* phones / narrow screens only: a red header in place of the feature cards */}
       <div className={`lp-mhero${onSignup ? " is-signup" : ""}`} aria-hidden="true">
@@ -222,12 +224,12 @@ export default function AuthShell({ active = "login", wide = false, children }) 
 
 export const AUTH_CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-.lp{font-family:Inter,system-ui,sans-serif;color:#1f2937;height:100vh;height:100dvh;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:24px;background:#f3f1ef;text-align:left}
+.lp{font-family:Inter,system-ui,sans-serif;color:#1f2937;height:100vh;height:100dvh;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:24px;position:relative;isolation:isolate;background:#5a0707;text-align:left}
 .lp *{box-sizing:border-box}
 .lp p{margin:0}
-.lp-fit{width:100%;max-width:1180px;height:min(100%,700px);display:flex;gap:16px}
+.lp-fit{position:relative;z-index:1;width:100%;max-width:1180px;height:min(100%,700px);display:flex;gap:16px}
 .lp-fit.lp-tall{height:min(100%,800px)}
-.lp-card{flex:0 1 440px;min-width:0;background:#fff;border-radius:24px;padding:32px 36px;display:flex;flex-direction:column;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.04);overflow:hidden}
+.lp-card{flex:0 1 440px;min-width:0;background:#fff;border-radius:24px;padding:32px 36px;display:flex;flex-direction:column;justify-content:center;box-shadow:0 40px 90px rgba(20,0,0,.45),0 0 0 1px rgba(234,209,150,.25);overflow:hidden}
 .lp-card-wide{flex-basis:580px;padding:20px 36px}
 .lp-logo{display:flex;align-items:center;gap:10px;margin-bottom:18px}
 .lp-tile{width:40px;height:40px;border-radius:12px;background:#7d0a0a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;flex-shrink:0}
@@ -273,6 +275,7 @@ select.lp-field option{color:#111827}
 .bt-tile{border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:14px;min-height:0;overflow:hidden;position:relative;transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s}
 .bt-tile:hover{transform:translateY(-4px);box-shadow:0 20px 40px rgba(60,20,20,.10)}
 .bt-tile.bt-rise{animation-fill-mode:backwards}
+.bt-glass{background:rgba(255,255,255,.09);border:1px solid rgba(234,209,150,.28);backdrop-filter:blur(8px)}
 .bt-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .bt-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .bt-badge{font-size:11px;font-weight:800;letter-spacing:.12em;padding:5px 10px;border-radius:99px;white-space:nowrap}
@@ -297,6 +300,27 @@ select.lp-field option{color:#111827}
 @keyframes bt-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 @keyframes bt-tick{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
 @keyframes bt-slide{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+/* the Log in card a size up (Create account keeps its sizes: it has many more fields) */
+.lp-card:not(.lp-card-wide){flex-basis:480px}
+.lp-card:not(.lp-card-wide) .lp-field{height:54px;font-size:16px;padding:0 16px}
+.lp-card:not(.lp-card-wide) .lp-eye{width:50px;height:50px}
+.lp-card:not(.lp-card-wide) .lp-label{font-size:14px}
+.lp-card:not(.lp-card-wide) .lp-btn{height:56px;font-size:16px}
+.lp-card:not(.lp-card-wide) .lp-tab{height:46px;font-size:15px}
+.lp-card:not(.lp-card-wide) .lp-sub{font-size:15px}
+.lp-card:not(.lp-card-wide) .lp-h2{font-size:31px}
+/* bigger when there's room: the whole sign-in grows on large screens (it still never scrolls) */
+@media (min-height:880px) and (min-width:1280px){.lp-fit{zoom:1.08}}
+@media (min-height:980px) and (min-width:1560px){.lp-fit{zoom:1.18}}
+@media (min-height:1120px) and (min-width:1880px){.lp-fit{zoom:1.3}}
+@media (min-height:1300px) and (min-width:2300px){.lp-fit{zoom:1.5}}
+@media (max-width:960px){
+  .lp-card:not(.lp-card-wide) .lp-field{height:50px}
+  .lp-card:not(.lp-card-wide) .lp-eye{width:46px;height:46px}
+  .lp-card:not(.lp-card-wide) .lp-btn{height:52px}
+  .lp-card:not(.lp-card-wide) .lp-tab{height:42px}
+  .lp-card:not(.lp-card-wide) .lp-h2{font-size:28px}
+}
 /* one window, never a scrollbar */
 @media (max-height:820px){.lp-fit{zoom:.94}}
 @media (max-height:740px){.lp-fit{zoom:.86}}
@@ -305,8 +329,8 @@ select.lp-field option{color:#111827}
 .lp-mhero{display:none}
 /* narrow screens / phones: a red header (logo + features) and the card overlapping it */
 @media (max-width:960px){
-  .lp{flex-direction:column;justify-content:flex-start;align-items:stretch;padding:0;background:#faf7f5}
-  .lp-mhero{display:block;position:relative;overflow:hidden;background-color:#7d0a0a;background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:36px 36px;color:#fff;padding:18px 20px 62px;flex-shrink:0}
+  .lp{flex-direction:column;justify-content:flex-start;align-items:stretch;padding:0;overflow-y:auto}
+  .lp-mhero{display:block;position:relative;z-index:1;overflow:hidden;color:#fff;padding:18px 20px 62px;flex-shrink:0}
   .lp-mhero::after{content:"";position:absolute;width:300px;height:300px;right:-110px;top:-150px;border-radius:50%;border:1px dashed rgba(255,255,255,.2)}
   .lp-mhero-in{position:relative;max-width:580px;margin:0 auto;display:grid;gap:14px}
   .lp-mhero-logo{display:flex;align-items:center;gap:10px}
@@ -317,7 +341,7 @@ select.lp-field option{color:#111827}
   .lp-mchip-i{width:26px;height:26px;border-radius:8px;background:#fff;color:#7d0a0a;display:flex;align-items:center;justify-content:center;flex-shrink:0}
   .bt-tiles{display:none!important}
   .lp-fit,.lp-fit.lp-tall{height:auto;justify-content:center;margin-top:-44px;padding:0 16px 16px;position:relative;z-index:1}
-  .lp-card{flex:0 1 460px;box-shadow:0 24px 50px rgba(60,20,20,.16)}
+  .lp-card{flex:0 1 460px}
   .lp-card-wide{flex:0 1 580px}
   .lp-card .lp-logo{display:none}
 }

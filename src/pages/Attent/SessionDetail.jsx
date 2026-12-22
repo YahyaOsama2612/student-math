@@ -6,6 +6,13 @@ import { fmtDay, fmtTime, typeOf } from "@/lib/portal";
 import Icon from "@/components/portal/Icon";
 import { Page, StarRow, TeacherAvatar, TypeDot } from "@/components/portal/ui";
 import SessionRatingModal from "./SessionRatingModal";
+
+/** "YYYY-MM-DD HH:MM" now in Cairo — session times are Cairo times, wherever the student is. */
+const cairoStamp = () => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+    .formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day} ${p.hour === "24" ? "00" : p.hour}:${p.minute}`;
+};
 import MaterialViewer from "@/pages/Lesson/parts/MaterialViewer";
 import { ideaVideo } from "@/pages/Lesson/parts/LessonParts";
 import { toStars } from "./History";
@@ -60,9 +67,11 @@ export default function SessionDetail() {
   const iso = String(session.sessionDate || session.startDate || "").slice(0, 10);
   const attended = session.attendance?.status === "present";
   const absent = session.attendance?.status === "absent";
-  const canRate = session.status !== "cancelled" && !absent; // "not marked" can still be rated, as on the history page
+  // rating opens only when the session's time is over (the class may go on with a new meeting link)
+  const ended = !iso || !session.timeTo || `${iso} ${String(session.timeTo).slice(0, 5)}` <= cairoStamp();
+  const canRate = session.status !== "cancelled" && !absent && ended; // "not marked" can still be rated, as on the history page
   const r = ratingFor(session.id);
-  const locked = attended && !r;          // design: rate the session to open its materials
+  const locked = attended && !r && ended; // design: rate the session to open its materials (after it ends)
   const lesson = (session.lessons || [])[0];
   const t = typeOf(session.sessionRelationalType);
 
@@ -70,7 +79,13 @@ export default function SessionDetail() {
   const pdfs = [];
   const seen = new Set();
   const add = (d) => { if (d.url && !seen.has(d.url)) { seen.add(d.url); pdfs.push(d); } };
-  if (session.teacher_explanation_pdf) add({ title: "Teacher explanation", meta: "Uploaded by your teacher after the session", url: session.teacher_explanation_pdf, icon: "pdf", tone: "brand" });
+  // every file the teacher uploaded after the session (several allowed); older answers only have the one explanation PDF
+  const teacherFiles = session.teacher_files?.length ? session.teacher_files : session.teacher_explanation_pdf ? [{ url: session.teacher_explanation_pdf, name: "Teacher explanation" }] : [];
+  teacherFiles.forEach((f, i) => add({
+    title: teacherFiles.length > 1 ? `Teacher's file ${i + 1}` : "Teacher explanation",
+    meta: f.name && f.name !== "Teacher explanation" ? `${f.name} · uploaded by your teacher` : "Uploaded by your teacher after the session",
+    url: f.url, icon: "pdf", tone: "brand",
+  }));
   if (session.session_pdf) add({ title: "Session", meta: "The session sheet", url: session.session_pdf, icon: "pdf", tone: "brand" });
   if (session.session_answers_pdf) add({ title: "Answers", meta: "The session with the teacher's solutions", url: session.session_answers_pdf, icon: "check", tone: "green" });
   (session.materials || []).forEach((m) => {
@@ -120,7 +135,9 @@ export default function SessionDetail() {
                 <button className="pl-btn primary" onClick={() => setRating(true)}>★ Rate this session</button>
                 {!attended && <span className="text-xs text-slate-400">Materials open after your attendance is marked.</span>}
               </>
-              : <span className="text-xs text-slate-400">Materials open after you attend this session.</span>}
+              : !ended && session.status !== "cancelled"
+                ? <span className="text-xs text-slate-400">You can rate this session after it ends at {fmtTime(session.timeTo)}.</span>
+                : <span className="text-xs text-slate-400">Materials open after you attend this session.</span>}
         </div>
       </section>
 

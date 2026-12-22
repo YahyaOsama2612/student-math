@@ -90,5 +90,32 @@ export function mapSession(raw) {
   };
 }
 
-/** Start of a session as a local Date (sessions are scheduled in Cairo time). */
-export const startsAt = (s) => new Date(`${s.iso}T${s.start}:00`);
+/**
+ * The real moment of a Cairo wall-clock time ("2026-12-22", "16:00"), wherever the device is.
+ * Sessions are scheduled in Cairo time; a student abroad must not get them shifted by their own time zone.
+ */
+export function cairoInstant(iso, hhmm) {
+  const [y, mo, d] = String(iso).slice(0, 10).split("-").map(Number);
+  const [h, mi] = String(hhmm || "00:00").split(":").map(Number);
+  const guess = Date.UTC(y, mo - 1, d, h, mi || 0);
+  try {
+    // Cairo's offset from UTC at that moment (EET / EEST) — read back the guess as Cairo wall time
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+      .formatToParts(new Date(guess)).map((x) => [x.type, Number(x.value)]));
+    const asCairo = Date.UTC(p.year, p.month - 1, p.day, p.hour === 24 ? 0 : p.hour, p.minute);
+    return new Date(guess - (asCairo - guess));
+  } catch {
+    return new Date(`${String(iso).slice(0, 10)}T${hhmm}:00+02:00`); // no time-zone data: Cairo winter time
+  }
+}
+/** Start of a session (a real moment; sessions are scheduled in Cairo time). */
+export const startsAt = (s) => cairoInstant(s.iso, s.start);
+/** End of a session (one hour after the start if it has no end time). */
+export const endsAt = (s) => (s.end ? cairoInstant(s.iso, s.end) : new Date(startsAt(s).getTime() + 60 * 60 * 1000));
+/** True when the device clock is not on Cairo time (a student abroad): session times then also show "your time". */
+export const notCairoDevice = () => {
+  const now = new Date();
+  return cairoInstant(isoOf(now), "12:00").getTime() !== new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0).getTime();
+};
+/** A session time in the device's own clock: "06:00 PM" — for students outside Egypt. */
+export const localTime = (d) => fmtTime(`${d.getHours()}:${d.getMinutes()}`);

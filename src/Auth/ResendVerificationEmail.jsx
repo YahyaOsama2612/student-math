@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { TbMail, TbChevronLeft, TbMathFunction } from "react-icons/tb";
 import { Toaster, toast } from "react-hot-toast";
 import usePost from "@/hooks/usePost";
+import MathBackdrop from "./MathBackdrop";
 
 const ResendVerificationEmail = () => {
   const navigate = useNavigate();
@@ -30,26 +31,27 @@ const ResendVerificationEmail = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
+    <div className="min-h-screen flex items-center justify-center relative isolate bg-[#5a0707] p-6">
+      <MathBackdrop />
       <div className="w-full max-w-md">
 
         {/* Logo */}
         <div className="flex flex-col items-center mb-10">
-          <div className="w-16 h-16 bg-one rounded-2xl flex items-center justify-center shadow-xl shadow-one/20 mb-6">
-            <TbMathFunction className="text-3xl text-white" />
+          <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center shadow-xl shadow-black/30 mb-6">
+            <TbMathFunction className="text-3xl text-one" />
           </div>
 
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-2xl font-bold text-white">
             Resend Verification Email
           </h1>
 
-          <p className="text-slate-500 text-center mt-2">
+          <p className="text-white/75 text-center mt-2">
             We'll resend the verification email to your account
           </p>
         </div>
 
         {/* Card */}
-        <div className="bg-white p-8 rounded-[2rem] shadow-sm border border-slate-100">
+        <div className="bg-white p-8 rounded-[2rem] shadow-2xl shadow-black/40 border border-[#ead196]/30">
 
           {/* Email display */}
           <div className="mb-6">

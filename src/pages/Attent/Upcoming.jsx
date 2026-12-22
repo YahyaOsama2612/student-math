@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "@/api/api";
 import { useStudentData } from "@/context/StudentData";
-import { CANCEL_WINDOW_MS, MON, WD, WD_LONG, dateOf, fmtDay, fmtTime, initials, isoOf, relDay, startsAt, todayISO, typeOf } from "@/lib/portal";
+import { CANCEL_WINDOW_MS, MON, WD, WD_LONG, dateOf, endsAt, fmtDay, fmtTime, initials, isoOf, localTime, notCairoDevice, relDay, startsAt, todayISO, typeOf } from "@/lib/portal";
 import { EmptyCard, LiveStrip, Modal, Page, PageHead } from "@/components/portal/ui";
 
 const fmtLeft = (ms) => {
@@ -65,7 +65,6 @@ function CancelButton({ s, onAsk }) {
 
 /** Joining opens this long before the start (same rule as the backend's join window). */
 const JOIN_OPEN_BEFORE_MS = 15 * 60 * 1000;
-const endsAt = (s) => (s.end ? new Date(`${s.iso}T${s.end}:00`) : new Date(startsAt(s).getTime() + 60 * 60 * 1000));
 
 /** Re-render every `ms` so countdowns and the Join button stay current. */
 function useNow(ms = 30000) {
@@ -106,15 +105,22 @@ function JoinButton({ s, now, joining, onJoin, big = false }) {
   if (now < opensAt) {
     return (
       <button className={big ? "pl-btn justify-center" : "btn-mini"} disabled style={{ opacity: 0.7 }} title="You can join 15 minutes before the start">
-        Join opens {fmtTime(new Date(opensAt).toTimeString().slice(0, 5))}
+        Join opens {localTime(new Date(opensAt))}
       </button>
     );
   }
-  return <button className={cls} onClick={() => onJoin(s)} disabled={joining === s.id}>{joining === s.id ? "Joining…" : "Join now"}</button>;
+  // already joined: the meeting may have ended early (e.g. Zoom's time limit) and the teacher sent a new link —
+  // Rejoin always opens the link the teacher set last
+  const again = s.attendance === "present";
+  return (
+    <button className={cls} onClick={() => onJoin(s)} disabled={joining === s.id} title={again ? "Opens the latest meeting link from your teacher" : undefined}>
+      {joining === s.id ? "Joining…" : again ? "Rejoin" : "Join now"}
+    </button>
+  );
 }
 
 export default function Upcoming() {
-  const { upcoming, loading, cancelRequestFor, showToast } = useStudentData();
+  const { upcoming, loading, cancelRequestFor, showToast, reloadSessions } = useStudentData();
   const navigate = useNavigate();
   const now = useNow();
   const [cancelling, setCancelling] = useState(null);
@@ -128,12 +134,22 @@ export default function Upcoming() {
       const res = await api.post(`/api/user/sessions/${s.id}/join`, {});
       const link = res?.data?.data?.sessionLink || s.link;
       if (link) window.open(link, "_blank", "noopener");
+      reloadSessions?.(); // now attended: the button becomes "Rejoin"
     } catch (err) {
       showToast(err?.response?.data?.error?.message || "Could not join the session");
     } finally {
       setJoining(null);
     }
   };
+
+  // back from the meeting tab → reload, so a link the teacher replaced meanwhile shows up
+  useEffect(() => {
+    const onFocus = () => reloadSessions?.();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [reloadSessions]);
+
+  const abroadClock = notCairoDevice(); // session times are Cairo time; show the student's own time too
 
   const all = upcoming || [];
   const live = all.filter((s) => !s.cancelled);
@@ -198,7 +214,8 @@ export default function Upcoming() {
                       </p>
                       <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug break-words">{next.topic}</h2>
                       <p className="text-sm text-slate-500 truncate">{next.sub}{next.course && <> · <span className="text-one font-semibold">{next.course}</span></>}</p>
-                      <p className="text-sm font-bold text-slate-700 mt-0.5">{relDay(next.iso)} · {next.time}</p>
+                      <p className="text-sm font-bold text-slate-700 mt-0.5">{relDay(next.iso)} · {next.time}{abroadClock && <span className="font-semibold text-slate-400"> Cairo time</span>}</p>
+                      {abroadClock && <p className="text-xs font-semibold text-slate-500">Your time: {localTime(startsAt(next))} – {localTime(endsAt(next))}</p>}
                     </div>
                   </div>
                   <div className="flex flex-col sm:flex-row lg:flex-col gap-2 sm:items-center lg:items-stretch lg:w-52 shrink-0">
@@ -255,7 +272,8 @@ export default function Upcoming() {
                           {/* time */}
                           <div className="flex md:flex-col items-center md:items-start gap-2 md:gap-1">
                             <span className="text-sm font-extrabold text-slate-900 whitespace-nowrap">{fmtTime(s.start)}</span>
-                            <span className="text-xs text-slate-400 whitespace-nowrap">to {fmtTime(s.end)}</span>
+                            <span className="text-xs text-slate-400 whitespace-nowrap">to {fmtTime(s.end)}{abroadClock ? " Cairo" : ""}</span>
+                            {abroadClock && <span className="text-[11px] text-slate-500 whitespace-nowrap">your time {localTime(startsAt(s))}</span>}
                             <span className="text-[11px] font-bold px-2 py-0.5 rounded-md ml-auto md:ml-0" style={{ color: t.color, background: t.bg }}>{t.label}</span>
                           </div>
                           {/* what */}
