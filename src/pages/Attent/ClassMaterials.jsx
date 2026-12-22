@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "@/api/api";
+import { useLiveTick } from "@/utils/live";
 import { useStudentData } from "@/context/StudentData";
 import { fmtDay } from "@/lib/portal";
 import Icon from "@/components/portal/Icon";
@@ -19,13 +20,14 @@ export default function ClassMaterials() {
   const [files, setFiles] = useState(null);
   const [viewing, setViewing] = useState(null);
 
+  const live = useLiveTick();
   useEffect(() => {
     let alive = true;
     api.get("/api/user/lessons/files")
       .then((r) => alive && setFiles(r?.data?.data?.lessons || []))
       .catch(() => alive && setFiles([]));
     return () => { alive = false; };
-  }, []);
+  }, [live]);
 
   const list = history || [];
   const lessonFiles = files || [];

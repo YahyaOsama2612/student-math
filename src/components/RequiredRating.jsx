@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import api from "../api/api";
+import { useLive } from "@/utils/live";
 import { useStudentData } from "../context/StudentData";
 import SessionRatingModal from "../pages/Attent/SessionRatingModal";
 
@@ -28,6 +29,7 @@ export default function RequiredRating() {
 
   // check on every page change (attendance may have just been taken) and every 2 minutes
   useEffect(() => { load(); }, [load, pathname]);
+  useLive(load);
   useEffect(() => {
     const t = setInterval(load, 2 * 60 * 1000);
     return () => clearInterval(t);

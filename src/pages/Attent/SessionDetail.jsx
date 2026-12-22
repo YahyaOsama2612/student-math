@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import api from "@/api/api";
+import { useLiveTick } from "@/utils/live";
 import { useStudentData } from "@/context/StudentData";
 import { fmtDay, fmtTime, typeOf } from "@/lib/portal";
 import Icon from "@/components/portal/Icon";
@@ -44,6 +45,7 @@ export default function SessionDetail() {
   const [viewing, setViewing] = useState(null);
   const [rating, setRating] = useState(false);
   const [starting, setStarting] = useState(null);
+  const live = useLiveTick(); // the teacher adds files / the Drive link → they show here at once
   const back = location.state?.from === "materials" ? ["/user/materials", "Class materials"] : ["/user/history", "Attendance history"];
 
   useEffect(() => {
@@ -59,7 +61,7 @@ export default function SessionDetail() {
       })
       .catch((err) => alive && setError(err?.response?.data?.error?.message || "Could not load this session"));
     return () => { alive = false; };
-  }, [id]);
+  }, [id, live]);
 
   if (error) return <Page><p className="text-sm text-red-600">{error}</p></Page>;
   if (!session) return <Page><div className="skel h-40 mb-4"></div><div className="skel h-64"></div></Page>;

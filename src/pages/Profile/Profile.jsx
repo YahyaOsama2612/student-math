@@ -6,6 +6,7 @@ import { Page, PageHead } from "@/components/portal/ui";
 import { initials } from "@/lib/portal";
 import { ErrorCard, money } from "@/pages/Purchases/parts/shop";
 import RechargeModal from "@/pages/Wallet/RechargeModal";
+import { stopLive } from "@/utils/live";
 
 /* My profile — account card (personal info, category / grade), balances, wallet and sign out. */
 
@@ -46,6 +47,7 @@ const Profile = () => {
   const liveTone = live <= 1 ? "text-red-600" : live <= 3 ? "text-amber-600" : "text-green-700";
   const tags = [student.category?.name, student.grade?.name].filter(Boolean);
   const signOut = () => {
+    stopLive();
     localStorage.removeItem("token");
     navigate("/");
   };

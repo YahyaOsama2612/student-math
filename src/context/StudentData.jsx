@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import api from "@/api/api";
+import api, { API_URL } from "@/api/api";
+import { getToken } from "@/utils/auth";
+import { startLive, useLive } from "@/utils/live";
 import { mapSession } from "@/lib/portal";
 
 const StudentDataContext = createContext(null);
@@ -54,6 +56,10 @@ export function StudentDataProvider({ children }) {
   const refresh = useCallback(() => Promise.all([
     loadProfile(), loadSessions(), loadCancelRequests(), loadRatings(), loadNotifications(), loadCounts(), loadCoach(),
   ]), [loadProfile, loadSessions, loadCancelRequests, loadRatings, loadNotifications, loadCounts, loadCoach]);
+
+  // live updates (utils/live.js): connect with this login; after any change, load everything again quietly
+  useEffect(() => { startLive(API_URL, getToken()); }, []);
+  useLive(refresh);
 
   useEffect(() => {
     refresh();

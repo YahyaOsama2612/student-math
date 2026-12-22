@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import api from "@/api/api";
+import { useLive } from "@/utils/live";
 import { useStudentData } from "@/context/StudentData";
 import { EmptyCard, Page, PageHead } from "@/components/portal/ui";
 import AvailabilityPlanCard, {
@@ -139,6 +140,7 @@ const AvailabilityPlans = () => {
       setDetailLoading(false);
     }
   }, [id]);
+  useLive(() => { fetchPlans(); fetchPlan(); }); // the admin proposes / changes a plan → it shows at once
 
   useEffect(() => {
     if (id) fetchPlan();

@@ -10,6 +10,7 @@ import { CurrencyProvider } from "../context/CurrencyContext";
 import { egp, money } from "../lib/currency";
 import { initials, relDay, fmtTime, timeAgo } from "../lib/portal";
 import Icon from "../components/portal/Icon";
+import { stopLive } from "@/utils/live";
 
 /* ---------------------------------------------------------------------------
    Student shell (MathPortal design): sidebar on desktop, bottom bar on phones,
@@ -142,6 +143,7 @@ function AccountMenu({ name, sub, onSwitchBack, impersonated }) {
   }, []);
   const go = (to) => { setOpen(false); navigate(to); };
   const logout = () => {
+    stopLive();
     localStorage.removeItem("token");
     localStorage.removeItem("isImpersonated");
     navigate("/");

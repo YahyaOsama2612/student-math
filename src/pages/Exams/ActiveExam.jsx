@@ -224,7 +224,7 @@ const useCountdown = (endsAt) => {
 // Used for the /start and /break endpoints, because a hook can't be called
 // conditionally from inside an event handler.
 const SectionRequest = ({ url, onSuccess, onError }) => {
-  const { data, loading, error } = useGet(url);
+  const { data, loading, error } = useGet(url, { live: false }); // an exam in progress never reloads by itself
   const handledRef = useRef(false);
 
   useEffect(() => {
@@ -447,9 +447,9 @@ const ActiveExam = ({ onExit, examMode: examModeProp, exam: examProp }) => {
         ? `/api/user/quizzes/${id}/questions`
         : `/api/user/diagnostic-exams/${id}/questions`;
 
-  const { data: apiResponse, loading, error } = useGet(endpoint);
+  const { data: apiResponse, loading, error } = useGet(endpoint, { live: false }); // an exam in progress never reloads by itself
   // Quiz: title, duration and the in-progress attempt (its start time drives the countdown, also after a refresh)
-  const { data: quizInfo, refetch: refetchQuizInfo } = useGet(isQuiz ? `/api/user/quizzes/${id}` : null);
+  const { data: quizInfo, refetch: refetchQuizInfo } = useGet(isQuiz ? `/api/user/quizzes/${id}` : null, { live: false });
   const quizMeta = quizInfo?.data?.quiz;
   const quizAttempt = quizInfo?.data?.attempt;
   const quizSeconds = ((Number(quizMeta?.durationHours) || 0) * 60 + (Number(quizMeta?.durationMinutes) || 0)) * 60;

@@ -3,12 +3,14 @@ import { LogOut, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { FaBusAlt } from "react-icons/fa";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { TbMathSymbols } from "react-icons/tb";
+import { stopLive } from "@/utils/live";
 
 const SideBar = ({ menuItems, isExpanded, setIsExpanded, isMobileOpen, setIsMobileOpen }) => {
   const location = useLocation();
   const navigate = useNavigate();
 
   const handleLogout = () => {
+    stopLive();
     localStorage.removeItem("token");
     localStorage.removeItem("role");
     navigate("/", { replace: true });
