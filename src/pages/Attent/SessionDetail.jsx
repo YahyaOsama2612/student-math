@@ -143,7 +143,14 @@ export default function SessionDetail() {
         </div>
       </section>
 
-      {locked ? (
+      {session.locked ? (
+        <section className="rp-card text-center py-10">
+          <span className="w-14 h-14 rounded-2xl bg-red-50 text-one inline-flex items-center justify-center mb-3"><Icon name="lock" size={24} /></span>
+          <h3 className="text-lg font-extrabold text-slate-900">This session is locked</h3>
+          <p className="text-sm text-slate-500 mt-1 mb-5 max-w-md mx-auto">You have no live sessions left for it. Buy a live package and it opens — with the meeting link and the session files.</p>
+          <button className="btn-primary" style={{ width: "auto", margin: "0 auto" }} onClick={() => navigate("/user/payment")}>Buy live sessions</button>
+        </section>
+      ) : locked ? (
         <section className="rp-card text-center py-10">
           <span className="w-14 h-14 rounded-2xl bg-red-50 text-one inline-flex items-center justify-center mb-3"><Icon name="lock" size={24} /></span>
           <h3 className="text-lg font-extrabold text-slate-900">Rate this session to open its materials</h3>

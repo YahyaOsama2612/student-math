@@ -4,6 +4,7 @@ import api from "@/api/api";
 import { useStudentData } from "@/context/StudentData";
 import { CANCEL_WINDOW_MS, MON, WD, WD_LONG, dateOf, endsAt, fmtDay, fmtTime, initials, isoOf, localTime, notCairoDevice, relDay, startsAt, todayISO, typeOf } from "@/lib/portal";
 import { EmptyCard, LiveStrip, Modal, Page, PageHead } from "@/components/portal/ui";
+import Icon from "@/components/portal/Icon";
 
 const fmtLeft = (ms) => {
   const h = Math.floor(ms / 3600000);
@@ -97,6 +98,15 @@ const TeacherBadge = ({ name }) => (
 );
 
 function JoinButton({ s, now, joining, onJoin, big = false }) {
+  const navigate = useNavigate();
+  // no live session left for it: locked until the student buys more
+  if (s.locked) {
+    return (
+      <button className={`${big ? "pl-btn justify-center" : "btn-mini"} locked inline-flex items-center gap-1.5`} onClick={() => navigate("/user/payment")} title="You have no live sessions left for this session — buy a live package to unlock it">
+        <Icon name="lock" size={big ? 16 : 13} /> Locked · buy sessions
+      </button>
+    );
+  }
   const opensAt = startsAt(s).getTime() - JOIN_OPEN_BEFORE_MS;
   const over = now > endsAt(s).getTime();
   const cls = big ? "pl-btn primary justify-center px-5 py-2.5 text-sm" : "btn-mini primary";
@@ -168,6 +178,7 @@ export default function Upcoming() {
   });
 
   const pendingCancels = all.filter((s) => cancelRequestFor(s.id)?.status === "pending").length;
+  const lockedCount = live.filter((s) => s.locked).length;
   const thisWeek = live.filter((s) => s.iso <= weekEnd).length;
 
   const chip = (on, label, onClick, n) => (
@@ -182,6 +193,16 @@ export default function Upcoming() {
         <button className="btn-ghost" onClick={() => navigate("/user/availability-plans")}>My study plans</button>
       </PageHead>
       <LiveStrip />
+      {lockedCount > 0 && (
+        <div className="mb-5 rounded-2xl border border-[#F5D0D0] bg-[#FDF6F6] px-4 py-3 flex flex-wrap items-center gap-3">
+          <span className="w-10 h-10 rounded-xl bg-white text-one flex items-center justify-center shrink-0"><Icon name="lock" size={18} /></span>
+          <div className="flex-1 min-w-[12rem]">
+            <p className="font-extrabold text-slate-900">{lockedCount} session{lockedCount === 1 ? " is" : "s are"} locked</p>
+            <p className="text-xs text-slate-500">You have no live sessions left for {lockedCount === 1 ? "it" : "them"}. Buy a live package and {lockedCount === 1 ? "it opens" : "they open"} — the meeting link and files show up here.</p>
+          </div>
+          <button className="pl-btn primary" onClick={() => navigate("/user/payment")}>Buy live sessions</button>
+        </div>
+      )}
 
       {loading ? (
         <div className="space-y-3"><div className="skel h-40 rounded-2xl"></div>{[1, 2, 3].map((i) => <div key={i} className="skel h-24 rounded-2xl"></div>)}</div>
@@ -212,7 +233,7 @@ export default function Upcoming() {
                       <p className="text-[11px] font-extrabold uppercase tracking-wider" style={{ color: t.color }}>
                         {isLive ? "● Live now" : `Next session · in ${countdown(startMs - now)}`}
                       </p>
-                      <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug break-words">{next.topic}</h2>
+                      <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug break-words">{next.locked && <span className="inline-flex align-middle mr-1.5 text-one" title="Locked — no live sessions left"><Icon name="lock" size={18} /></span>}{next.topic}</h2>
                       <p className="text-sm text-slate-500 truncate">{next.sub}{next.course && <> · <span className="text-one font-semibold">{next.course}</span></>}</p>
                       <p className="text-sm font-bold text-slate-700 mt-0.5">{relDay(next.iso)} · {next.time}{abroadClock && <span className="font-semibold text-slate-400"> Cairo time</span>}</p>
                       {abroadClock && <p className="text-xs font-semibold text-slate-500">Your time: {localTime(startsAt(next))} – {localTime(endsAt(next))}</p>}
@@ -282,7 +303,8 @@ export default function Upcoming() {
                             <p className="text-xs text-slate-500 truncate">{s.sub}{s.course && <> · <span className="text-one font-semibold">{s.course}</span></>}</p>
                             <div className="flex flex-wrap gap-1.5 mt-1.5">
                               {s.cancelled && <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-red-50 text-red-700">Cancelled{s.cancelReason ? `: ${s.cancelReason}` : ""}</span>}
-                              {!s.cancelled && s.link && <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-green-50 text-green-700">Link ready</span>}
+                              {!s.cancelled && s.locked && <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#FDECEC] text-one"><Icon name="lock" size={11} /> Locked — no live sessions left</span>}
+                              {!s.cancelled && !s.locked && s.link && <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-green-50 text-green-700">Link ready</span>}
                               {c?.status === "pending" && <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700">Cancel requested</span>}
                               {c?.status === "rejected" && <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-red-50 text-red-700">Cancel declined{c.adminReply ? `: ${c.adminReply}` : ""}</span>}
                             </div>

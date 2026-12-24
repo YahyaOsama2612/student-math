@@ -37,7 +37,8 @@ function Hero() {
           {up ? (
             <div className="mt-4 bg-white/10 border border-white/20 rounded-xl p-4">
               <p className="text-[10px] font-extrabold uppercase tracking-widest text-white/60">Next session · {relDay(up.iso)}, {fmtTime(up.start)}</p>
-              <p className="text-lg font-bold mt-1 truncate">{up.topic}</p>
+              <p className="text-lg font-bold mt-1 truncate">{up.locked && <span className="inline-flex align-middle mr-1.5" title="Locked — no live sessions left"><Icon name="lock" size={16} /></span>}{up.topic}</p>
+              {up.locked && <p className="text-xs font-bold text-white/90 mt-1">Locked — you have no live sessions left. <button onClick={() => navigate("/user/payment")} className="underline">Buy sessions</button></p>}
               <p className="text-sm text-white/75 truncate">{[up.course, typeOf(up.type).label, up.teacher].filter(Boolean).join(" · ")}</p>
             </div>
           ) : (

@@ -83,6 +83,8 @@ export function mapSession(raw) {
     course: lesson?.course?.name || "",
     teacher: raw.teacherName || "Your teacher",
     link: raw.sessionLink || "",
+    // booked by the admin, but no live session left to pay for it: shown with a lock, no link / files
+    locked: !!raw.locked,
     cancelled: raw.status === "cancelled",
     cancelReason: raw.cancelReason || "",
     attendance: raw.attendanceStatus || "not_marked",
